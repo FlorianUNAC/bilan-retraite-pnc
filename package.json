@@ -1,0 +1,6 @@
+{
+  "name": "bilan-retraite-pnc",
+  "private": true,
+  "description": "Bilan retraite PNC : outil d'entretien des délégués UNAC, dans le navigateur",
+  "scripts": { "test": "node --test" }
+}

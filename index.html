@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Bilan Retraite PNC · UNAC</title>
+<meta name="description" content="Outil interne des délégués UNAC pour les entretiens retraite. Calcul sur l'appareil, aucune donnée envoyée.">
+<meta name="theme-color" content="#4F1530">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Bilan Retraite">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="in">
+    <img class="logo" src="img/logo-unac-blanc.png" alt="UNAC">
+    <div>
+      <h1 class="logotype"><img src="img/titre-blanc.svg" alt="Bilan Retraite PNC"></h1>
+      <p>Déposez les relevés de l'adhérent, choisissez une date de départ, remettez-lui sa frise et ses calculs à la fin de l'entretien.</p>
+      <div class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Réservé aux délégués UNAC · rien n'est envoyé</div>
+    </div>
+    <img class="picto" src="img/calendrier.svg" alt="">
+  </div>
+</header>
+
+<nav class="etapes" aria-label="Étapes">
+  <ol>
+    <li><button data-aller="1" class="on"><span class="n">1</span><span><b>Documents</b><small>Lecture automatique</small></span></button></li>
+    <li><button data-aller="2"><span class="n">2</span><span><b>Situation</b><small>Vérifier, compléter</small></span></button></li>
+    <li><button data-aller="3"><span class="n">3</span><span><b>Départ</b><small>Frise et montants</small></span></button></li>
+    <li><button data-aller="4"><span class="n">4</span><span><b>Compte rendu</b><small>PDF à remettre</small></span></button></li>
+  </ol>
+</nav>
+
+<main>
+  <div class="barre-delegue">
+    <label class="bd-choix"><span>Entretien mené par</span><input id="menePar" placeholder="Prénom Nom" autocomplete="off" style="border:1.5px solid var(--bord);border-radius:11px;padding:8px 11px;min-width:210px"></label>
+    <div class="bd-actions">
+      <button class="btn fin" type="button" id="nouveau">Nouvel entretien</button>
+      <button class="btn fin" type="button" id="ouvrir">Ouvrir un dossier</button>
+      <button class="btn sec" type="button" id="enregistrer">Enregistrer le dossier</button>
+      <input type="file" id="fichier-dossier" accept="application/json,.json" hidden>
+    </div>
+  </div>
+  <div class="note-suivi bandeau-exemple" id="bandeau-exemple" hidden><b>Exemple fictif</b> : personne et montants inventés. Déposer un document ou ouvrir un dossier efface l'exemple.</div>
+
+  <section class="etape on" id="etape-1"><div class="pile">
+    <div class="carte import-auto">
+      <div>
+        <h2><span class="pastille"></span><span>Documents de l'adhérent</span></h2>
+        <p class="aide">Déposez tout d'un coup, dans n'importe quel ordre. Les PDF téléchargés depuis les sites sont lus exactement ; les captures d'écran et les photos fonctionnent aussi, à relire.</p>
+        <button class="btn fin" type="button" id="exemple" style="padding-left:0">Voir un exemple fictif</button>
+      </div>
+      <label class="depot" id="depot"><img src="img/factures.svg" alt=""><span><b>Déposer les documents</b><small>PDF ou images · lus sur cet appareil</small></span><input type="file" id="fichiers" accept="application/pdf,.pdf,image/*" multiple hidden></label>
+      <div class="msg-import" id="msg" aria-live="polite"></div>
+    </div>
+    <div class="carte">
+      <h2><span class="pastille"></span><span>Ce qui sert au calcul</span></h2>
+      <ul class="attendus" id="attendus"></ul>
+      <div class="docs-liste" id="docs"></div>
+    </div>
+    <div class="actions"><span></span><div class="d"><button class="btn prim" data-aller="2">Vérifier la situation</button></div></div>
+  </div></section>
+
+  <section class="etape" id="etape-2"><div class="pile">
+    <div id="form" class="pile"></div>
+    <details class="carte" id="bloc-carriere"><summary>Carrière CRPN année par année</summary><div id="carriere"></div></details>
+    <div class="actions"><button class="btn fin" data-aller="1">Documents</button><div class="d"><button class="btn prim" data-aller="3">Voir la frise</button></div></div>
+  </div></section>
+
+  <section class="etape" id="etape-3"><div class="pile">
+    <div class="carte">
+      <h2><span class="pastille"></span><span>Date de départ</span></h2>
+      <p class="aide">Le départ a toujours lieu le dernier jour d'un mois.</p>
+      <div class="barre-depart"><label class="champ"><span>Mois de départ</span><input type="month" id="moisDepart"></label><div class="champ"><span>Ou à l'âge de</span><div class="ages" id="ages"></div></div></div>
+    </div>
+    <div id="resultat" class="pile"></div>
+    <div class="actions"><button class="btn fin" data-aller="2">Situation</button><div class="d"><button class="btn prim" data-aller="4">Préparer le compte rendu</button></div></div>
+  </div></section>
+
+  <section class="etape" id="etape-4"><div class="pile">
+    <div class="carte">
+      <h2><span class="pastille"></span><span>Notes de l'entretien</span></h2>
+      <p class="aide">Elles sont ajoutées à la fin du compte rendu.</p>
+      <textarea class="notes" id="notes" placeholder="Questions posées, choix à faire, pièces à demander…"></textarea>
+      <div class="actions" style="margin-top:14px"><span class="msg-import" id="msg-pdf" style="margin:0" aria-live="polite"></span><div class="d"><button class="btn sec" type="button" id="voir-pdf">Actualiser l'aperçu</button><button class="btn prim" type="button" id="pdf">Télécharger le PDF</button></div></div>
+    </div>
+    <iframe id="apercu" title="Aperçu du compte rendu" hidden></iframe>
+  </div></section>
+</main>
+
+<footer><div class="bloc">
+  <div><b>Confidentialité</b><br>Les documents sont lus dans le navigateur et ne quittent pas l'appareil. Le numéro de sécurité sociale n'est pas relevé. Rien n'est gardé après la fermeture de l'onglet, sauf si vous enregistrez le dossier.</div>
+  <div><b>Portée</b><br>Estimations en euros d'aujourd'hui. Barèmes vérifiés en décembre 2026. Seuls la CRPN, France Travail, l'Assurance retraite et Air France fixent les droits définitifs.</div>
+</div></footer>
+
+<script src="vendor/pdf.min.js"></script>
+<script src="js/import-pdf.js"></script>
+<script src="js/import-af.js"></script>
+<script src="js/import-image.js"></script>
+<script src="js/regles.js"></script>
+<script src="js/lecture.js"></script>
+<script src="js/frise.js"></script>
+<script src="js/rapport.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

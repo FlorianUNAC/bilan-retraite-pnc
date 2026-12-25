@@ -1,0 +1,4 @@
+node_modules/
+tests/corpus/
+Dossier-retraite_*.json
+*.pdf

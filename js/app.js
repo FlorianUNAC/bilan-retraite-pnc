@@ -1,0 +1,185 @@
+/* Bilan retraite PNC · écran d'entretien */
+(function () {
+  "use strict";
+  const R = window.RET, F = window.Frise, Rap = window.Rapport, Lec = window.Lecture, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const eur = F.eur, dl = Rap.dl, auj = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+  const nombre = v => { const t = String(v ?? "").replace(/[\s\u00a0\u202f€]/g, "").replace(",", "."); return t === "" || isNaN(t) ? "" : Number(t); };
+  const vide = () => ({ rdv: auj, menePar: lire("menePar") || "", identite: {}, naissance: "", enfants: 0, trimEnfants: 0, trimMilitaires: 0, emploi: "HST", classe: "HC", echelon: "", embauche: "", anciennete56: "", quotite: 100, salaireAnnuel: "", brut36: "", dfs: "oui", chomage: true, joursCP: "", differe: "", valeurMois: "", valeurMoisReel: "", pensionForcee: "", baseForcee: "", sam: "", agirc: "", ircantec: "", pero: "", peroRente: "", carriereLongue: false, choixBase: "auto", depart: "", comparer: [], notes: "", crpn: {}, cnav: {}, docs: [], lus: {}, bulletins: {}, exemple: false });
+  function lire(k) { try { return localStorage.getItem("bilan-retraite-" + k); } catch (e) { return null; } }
+  function ecrire(k, v) { try { localStorage.setItem("bilan-retraite-" + k, v); } catch (e) { /* stockage indisponible */ } }
+  let d = vide();
+  // Reprise après un rechargement accidentel : conservée seulement dans l'onglet
+  const garder = () => { try { sessionStorage.setItem("bilan-retraite", JSON.stringify(d)); } catch (e) { /* onglet privé */ } };
+  try { const s = sessionStorage.getItem("bilan-retraite"); if (s) d = Object.assign(vide(), JSON.parse(s)); } catch (e) { /* rien à reprendre */ }
+
+  /* ---------- Étapes ---------- */
+  function aller(n) {
+    n = Number(n); $$(".etape").forEach((e, i) => e.classList.toggle("on", i + 1 === n)); $$(".etapes button").forEach((b, i) => { b.classList.toggle("on", i + 1 === n); b.classList.toggle("fait", i + 1 < n); });
+    if (n === 1) docs(); if (n === 2) formulaire(); if (n === 3) resultat(); if (n === 4) { $("#notes").value = d.notes; apercu(); }
+    window.scrollTo({ top: 0 });
+  }
+  document.addEventListener("click", e => { const b = e.target.closest("[data-aller]"); if (b) aller(b.dataset.aller); });
+
+  /* ---------- Documents ---------- */
+  const ATTENDUS = [["crpn-releve", "Relevé de carrière CRPN", "crpn.fr, espace personnel : jours, salaires et indices"], ["crpn-notification", "Notification de droits CRPN", "crpn.fr : contrôle du calcul et temps gratuit"], ["info-retraite", "Relevé de carrière tous régimes", "info-retraite.fr : trimestres et points"], ["bulletin", "Bulletins de paie", "MyPeopleDoc : dernier bulletin et, si possible, les 36 derniers mois"], ["attestation-employeur", "Attestation employeur", "Facultative : salaires servant au chômage"]];
+  function docs() {
+    const recus = new Set(d.docs.map(x => x.type));
+    $("#attendus").innerHTML = ATTENDUS.map(([k, t, x]) => `<li class="${recus.has(k) ? "recu" : ""}"><b>${t}${recus.has(k) ? " · reçu" : ""}</b>${x}</li>`).join("");
+    $("#docs").innerHTML = d.docs.map((x, i) => `<div class="docl ${x.ok ? "" : "non"}"><span class="etat">${x.ok ? "✓" : "!"}</span><div><b>${esc(Lec.NOMS[x.type] || x.type)}</b><span>${esc(x.resume)}</span></div><button class="btn fin av" data-retirer="${i}">Retirer</button></div>`).join("");
+    $("#bandeau-exemple").hidden = !d.exemple; $("#menePar").value = d.menePar;
+  }
+  $("#docs").addEventListener("click", e => {
+    const b = e.target.closest("[data-retirer]"); if (!b) return; const x = d.docs.splice(Number(b.dataset.retirer), 1)[0], c = d.crpn;
+    if (x.type === "crpn-releve") { delete c.lignes; } else if (x.type === "crpn-notification") d.crpn = c.lignes ? { lignes: c.lignes } : {}; else if (x.type === "info-retraite") d.cnav = {}; else if (x.type === "bulletin") { delete d.bulletins[x.cle]; salaires(); } else if (x.type === "attestation-employeur") { delete d.attestation; salaires(); } else if (x.type === "crpn-simulation" && d.lus.pensionForcee) { d.pensionForcee = ""; delete d.lus.pensionForcee; }
+    garder(); docs();
+  });
+  const poser = (k, v) => { if (v === undefined || v === null || v === "") return; d[k] = v; d.lus[k] = true; };
+  const cap = s => String(s || "").toLowerCase().replace(/(^|[\s'-])([a-zà-ÿ])/g, (m, a, b) => a + b.toUpperCase());
+
+  function salaires() {
+    const ms = {}; Object.values(d.bulletins).forEach(b => { if (b.ym && b.brutSS) ms[b.ym] = (ms[b.ym] || 0) + b.brutSS; });
+    const src = d.attestation || ms, cles = Object.keys(src).sort().slice(-36);
+    if (cles.length) { poser("brut36", Math.round(cles.reduce((s, k) => s + src[k], 0) / cles.length * 100) / 100); d.nbMoisSalaires = cles.length; } else if (d.lus.brut36) { d.brut36 = ""; delete d.lus.brut36; d.nbMoisSalaires = 0; }
+  }
+  function integrer(x) {
+    const o = { type: x.type, ok: true, resume: "" };
+    if (x.naissance) poser("naissance", x.naissance);
+    if (x.type === "crpn-releve") {
+      if (!x.lignes.length) return { ...o, ok: false, resume: "Aucune ligne lue : déposez le PDF d'origine téléchargé sur crpn.fr." };
+      const cle = l => `${l.du}|${l.au}|${l.type}|${l.jours}`, dedans = new Set((d.crpn.lignes || []).map(cle));
+      d.crpn.lignes = [...(d.crpn.lignes || []), ...x.lignes.filter(l => !dedans.has(cle(l)))].sort((a, b) => (a.au < b.au ? -1 : 1));
+      const to = d.crpn.lignes.filter(l => l.type === "TO"), der = to[to.length - 1], dt = x.lignes.filter(l => l.doute).length + x.refusees.length;
+      if (der && der.salaire) { const an = d.crpn.lignes.filter(l => l.au.slice(0, 4) === der.au.slice(0, 4)), t = an.reduce((s, l) => s + l.jours, 0), tg = an.filter(l => l.type !== "TO").reduce((s, l) => s + l.jours, 0); if (!d.salaireAnnuel || d.lus.salaireAnnuel) poser("salaireAnnuel", Math.round(der.salaire * 360 / Math.max(1, t) * R.BAREMES.crpn.ivsc / (der.indice || R.BAREMES.crpn.ivsc))); if (tg > 20 && t > 300) poser("quotite", Math.round((t - tg) / t * 100)); }
+      o.resume = `${x.lignes.length} lignes, de ${x.lignes[0].du.slice(0, 4)} à ${x.lignes[x.lignes.length - 1].au.slice(0, 4)}${dt ? ` · ${dt} à relire` : ""}`; o.ok = !dt;
+    } else if (x.type === "crpn-notification") {
+      if (!x.onereux) return { ...o, ok: false, resume: "Temps cotisé non lu : vérifiez le document." };
+      const l = d.crpn.lignes; d.crpn = { ...x, lignes: l }; delete d.crpn.type; o.resume = `${x.onereux} jours cotisés, ${x.gratuit || 0} gratuits · pension théorique ${x.pension ? Rap.e2(x.pension) : "non lue"}${x.liquideTA ? " · droits déjà ouverts en temps alterné" : ""}`;
+    } else if (x.type === "crpn-simulation") {
+      if (x.pension) poser("pensionForcee", x.pension); if (x.liquidation && x.pension) d.depart = R.plusJours(x.liquidation, -1);
+      o.ok = !!x.pension; o.resume = x.pension ? `Pension simulée : ${Rap.e2(x.pension)}` : "Reconnue. Reportez la pension mensuelle à l'étape Situation, dans « Pension CRPN selon simulation ».";
+    } else if (x.type === "info-retraite") {
+      if (!x.trimestres && Object.keys(x.parAn).length) { // page de détail seule : les points complètent la synthèse
+        d.cnav.agirc = (d.cnav.agirc || 0) + x.agirc; d.cnav.ircantec = (d.cnav.ircantec || 0) + x.ircantec; o.cle = `detail-${Object.keys(x.parAn)[0]}`; o.resume = `Détail de ${Object.keys(x.parAn)[0]} à ${Object.keys(x.parAn).pop()}${x.agirc || x.ircantec ? " · points relevés" : ""}`; return o;
+      }
+      if (!x.trimestres) return { ...o, ok: false, resume: "Trimestres non lus : saisissez-les à l'étape Situation." };
+      d.cnav = { requis: x.requis, trimestres: x.trimestres, arreteAu: x.arreteAu, agirc: x.agirc || d.cnav.agirc || 0, ircantec: x.ircantec || d.cnav.ircantec || 0, salaires: x.salaires }; d.lus.trimestres = true;
+      o.resume = `${x.trimestres} trimestres${x.arreteAu ? ` au ${dl(x.arreteAu)}` : ""}${x.agirc ? ` · ${Rap.n2(x.agirc)} points Agirc-Arrco` : ""}${x.ircantec ? ` · ${x.ircantec} points Ircantec` : ""}`;
+    } else if (x.type === "attestation-employeur") {
+      const n = Object.keys(x.mois).length; if (!n) return { ...o, ok: false, resume: "Reconnue, mais sans tableau des salaires." }; d.attestation = { ...(d.attestation || {}), ...x.mois }; salaires(); o.resume = `${n} mois de salaire`;
+    } else if (x.type === "bulletin") {
+      const m = x.meta || {}, t = x.totaux || {}, cle = `${m.ymPaie || ""}${m.complementaire ? "C" : ""}`; o.cle = cle;
+      d.bulletins[cle] = { ym: m.ymPaie, brutSS: t.brutSS };
+      if (m.nom && !d.identite.nom) { d.identite = { nom: m.nom.toUpperCase(), prenom: cap(m.prenom), matricule: m.matricule || "" }; }
+      const plusRecent = Object.keys(d.bulletins).sort().pop() === cle;
+      if (plusRecent) {
+        const e = Lec.plat(m.emploi), nv = Lec.plat(m.niveau); if (/CHEF DE CABINE PRINC|\bCCP\b/.test(e)) poser("emploi", "CCP"); else if (/CHEF DE CABINE|\bCC\b/.test(e)) poser("emploi", "CC"); else if (/HOTESSE|STEWARD|\bHST\b|\bSTW\b/.test(e)) poser("emploi", "HST");
+        const cl = /HORS|^H/.test(nv) ? "HC" : /^(?:C(?:L|LASSE)? ?)?([1-4])/.test(nv) ? "C" + nv.match(/([1-4])/)[1] : ""; if (cl) poser("classe", cl); const ech = parseInt(m.echelon, 10); if (ech) poser("echelon", ech); if (m.tauxActivite && m.tauxActivite < 100) poser("quotite", m.tauxActivite); if (m.dfs) poser("dfs", m.dfs === "refusee" ? "non" : "oui");
+      }
+      salaires(); o.ok = !!m.ymPaie; o.resume = `${m.ymPaie ? m.ymPaie.split("-").reverse().join("/") : "période non lue"}${t.brutSS ? ` · brut Sécurité sociale ${Rap.e2(t.brutSS)}` : ""}`;
+    } else return { ...o, ok: false, resume: "Non reconnu. Documents attendus : ceux de la liste ci-dessus." };
+    if (x.capture) o.resume += " · lu sur une image, à relire";
+    return o;
+  }
+  async function deposer(liste) {
+    if (!liste.length) return; if (d.exemple) d = vide(); const msg = $("#msg"), erreurs = [];
+    for (let i = 0; i < liste.length; i++) {
+      const f = liste[i], pre = `Lecture ${i + 1} sur ${liste.length} : ${f.name}`; msg.textContent = pre;
+      try { for (const x of await Lec.lireFichier(f, p => { msg.textContent = `${pre} (reconnaissance du texte ${Math.round(p * 100)} %)`; })) { const o = integrer(x), k = d.docs.findIndex(y => y.type === o.type && o.type !== "inconnu" && y.cle === o.cle && o.type !== "crpn-releve" && o.type !== "attestation-employeur"); if (k >= 0) d.docs[k] = o; else d.docs.push(o); } }
+      catch (e) { erreurs.push(`${f.name} : ${e && e.name === "PasswordException" ? "PDF protégé par un mot de passe" : e.message || "lecture impossible"}`); }
+      docs();
+    }
+    departDefaut(); garder(); docs();
+    msg.textContent = erreurs.length ? erreurs.join(" · ") : "Lecture terminée. Vérifiez les valeurs à l'étape Situation.";
+  }
+  $("#fichiers").addEventListener("change", e => { deposer([...e.target.files]); e.target.value = ""; });
+  const dep = $("#depot"); ["dragenter", "dragover"].forEach(t => dep.addEventListener(t, e => { e.preventDefault(); dep.classList.add("survol"); })); ["dragleave", "drop"].forEach(t => dep.addEventListener(t, e => { e.preventDefault(); dep.classList.remove("survol"); }));
+  dep.addEventListener("drop", e => deposer([...e.dataTransfer.files]));
+  ["dragover", "drop"].forEach(t => window.addEventListener(t, e => e.preventDefault()));
+
+  /* ---------- Situation ---------- */
+  const oui = [["oui", "Oui"], ["non", "Non"]];
+  const BLOCS = [
+    ["Adhérent", "", [["identite.prenom", "Prénom"], ["identite.nom", "Nom"], ["identite.matricule", "Matricule"], ["naissance", "Date de naissance", "date"], ["rdv", "Date de l'entretien", "date"], ["enfants", "Nombre d'enfants", "nb"]]],
+    ["Air France", "L'emploi, la classe et l'échelon retenus pour l'indemnité sont ceux du 1er du mois des 56 ans, ou du départ s'il a lieu avant.", [["emploi", "Emploi", Object.entries(R.EMPLOIS)], ["classe", "Classe", Object.entries(R.CLASSES)], ["echelon", "Échelon", "nb"], ["embauche", "Date d'entrée chez Air France", "date"], ["quotite", "Temps de travail (%)", "nb"], ["salaireAnnuel", "Salaire brut annuel actuel", "eur", "Salaire réellement perçu, au temps de travail actuel. Sert à projeter les années restantes."], ["valeurMois", "Valeur du mois de l'indemnité", "eur", "Laisser vide pour le barème du 1er avril 2026. À saisir pour les cadres."], ["anciennete56", "Ancienneté à 56 ans (années)", "nb", "Laisser vide pour la calculer depuis la date d'entrée."]]],
+    ["CRPN", "Calculée depuis le relevé de carrière. Une simulation CRPN saisie ici remplace le calcul pour la date étudiée.", [["pensionForcee", "Pension CRPN selon simulation", "eur", "Montant brut mensuel, hors majoration."], ["crpn.gratuit", "Temps gratuit (jours)", "nb", "Lu sur la notification ; ignoré si le relevé est déposé."], ["crpn.europeen", "Temps européen (jours)", "nb"]]],
+    ["Chômage", "Le brut Sécurité sociale tient déjà compte de l'abattement DFS.", [["chomage", "Inscription à France Travail", [["true", "Oui"], ["false", "Non"]]], ["brut36", "Brut Sécurité sociale mensuel moyen, 36 derniers mois", "eur"], ["joursCP", "Congés payés au solde de tout compte (jours)", "nb"], ["differe", "Différé spécifique (jours)", "nb", "Laisser vide : 150 jours si l'indemnité dépasse 6 mois, règle du stage."], ["dfs", "Abattement DFS conservé", oui]]],
+    ["Retraite de base", "Trimestres enfants : 8 par enfant au plus, souvent absents du relevé avant la demande de retraite.", [["cnav.trimestres", "Trimestres enregistrés", "nb"], ["cnav.arreteAu", "Relevé arrêté au", "date"], ["trimEnfants", "Trimestres enfants à ajouter", "nb"], ["trimMilitaires", "Trimestres militaires à ajouter", "nb"], ["sam", "Salaire annuel moyen", "eur", "Laisser vide pour l'estimer."], ["baseForcee", "Retraite de base selon simulation", "eur", "Montant brut mensuel."], ["choixBase", "Demande de la retraite de base", [["auto", "Selon la situation"], ["legal", "Dès l'âge légal"], ["plein", "Au taux plein"]]], ["carriereLongue", "Droit au départ carrière longue", [["false", "Non"], ["true", "Oui"]]]]],
+    ["Autres droits", "", [["agirc", "Agirc-Arrco, brut par mois", "eur"], ["ircantec", "Ircantec, brut par mois", "eur"], ["pero", "PERO, capital", "eur"], ["peroRente", "PERO, rente annuelle estimée", "eur"]]]
+  ];
+  const val = k => k.split(".").reduce((o, x) => (o || {})[x], d);
+  const mettre = (k, v) => { const p = k.split("."); if (p.length > 1) { d[p[0]] = d[p[0]] || {}; d[p[0]][p[1]] = v; } else d[k] = v; };
+  function formulaire() {
+    $("#form").innerHTML = BLOCS.map(([t, aide, cs]) => `<div class="carte"><h2><span class="pastille"></span><span>${t}</span></h2>${aide ? `<p class="aide">${aide}</p>` : ""}<div class="champs">${cs.map(([k, lib, type, sous]) => {
+      const v = val(k), lu = d.lus[k] || d.lus[k.split(".").pop()];
+      const ch = Array.isArray(type) ? `<select data-k="${k}">${type.map(([a, b]) => `<option value="${a}"${String(v) === a ? " selected" : ""}>${b}</option>`).join("")}</select>` : type === "date" ? `<input type="date" data-k="${k}" value="${esc(v || "")}">` : type === "eur" ? `<div class="suffixe"><input data-k="${k}" data-n inputmode="decimal" value="${esc(v === "" || v === undefined ? "" : String(v).replace(".", ","))}"><i>€</i></div>` : `<input data-k="${k}"${type === "nb" ? " data-n inputmode=\"decimal\"" : ""} value="${esc(v === undefined || v === null ? "" : String(v).replace(type === "nb" ? "." : "\u0000", ","))}">`;
+      const note = k === "brut36" && d.nbMoisSalaires ? `Moyenne de ${d.nbMoisSalaires} mois lus.` : k === "agirc" && d.cnav.agirc ? `${Rap.n2(d.cnav.agirc)} points au relevé.` : k === "ircantec" && d.cnav.ircantec ? `${d.cnav.ircantec} points au relevé.` : k === "cnav.trimestres" && d.cnav.requis ? `${d.cnav.requis} requis d'après le relevé.` : sous || "";
+      return `<label class="champ${lu ? " lu" : ""}"><span>${lib}</span>${ch}${note ? `<small>${note}</small>` : ""}</label>`; }).join("")}</div></div>`).join("");
+    const L = d.crpn.lignes || []; $("#bloc-carriere").hidden = !L.length;
+    $("#carriere").innerHTML = `<p class="aide">Corrigez une valeur mal lue ; le calcul suit.</p><div style="overflow-x:auto"><table class="tab-r"><thead><tr><th>Période</th><th>Nature</th><th>Type</th><th>Jours</th><th>Salaire</th><th>Indice</th><th class="d">Salaire indicé</th></tr></thead><tbody>${L.map((l, i) => `<tr class="${l.doute ? "sel" : ""}"><td>${dl(l.du)} au ${dl(l.au)}</td><td>${esc(l.nature)}</td><td>${l.type}</td><td><input data-l="${i}" data-c="jours" value="${l.jours}" size="4"></td><td>${l.type === "TO" ? `<input data-l="${i}" data-c="salaire" value="${l.salaire ?? ""}" size="8"> ${l.devise || ""}` : ""}</td><td>${l.type === "TO" ? `<input data-l="${i}" data-c="indice" value="${String(l.indice ?? "").replace(".", ",")}" size="8">` : ""}</td><td class="d">${l.type === "TO" ? Rap.n2(R.salaireIndiceQuotidien(l), 4) : ""}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+  $("#form").addEventListener("change", e => {
+    const k = e.target.dataset.k; if (!k) return; let v = e.target.value; if (e.target.dataset.n !== undefined) { v = nombre(v); if (v === "" && e.target.value.trim()) { e.target.value = ""; } } else if (v === "true" || v === "false") v = v === "true"; else v = v.trim ? v.trim() : v;
+    mettre(k, v); delete d.lus[k]; delete d.lus[k.split(".").pop()]; e.target.closest(".champ").classList.remove("lu"); if (k === "naissance") { d.depart = ""; d.comparer = []; } departDefaut(); garder();
+  });
+  $("#carriere").addEventListener("change", e => { const t = e.target; if (t.dataset.l === undefined) return; const l = d.crpn.lignes[t.dataset.l]; l[t.dataset.c] = nombre(t.value) || 0; delete l.doute; garder(); formulaire(); });
+
+  /* ---------- Départ ---------- */
+  function departDefaut() {
+    if (!d.naissance || !/^\d{4}-\d\d-\d\d$/.test(d.naissance)) return; const lim = R.plusMois(d.rdv || auj, 5);
+    if (!d.depart) { const a = [55, 57, 60, 62, 64, 65].find(x => R.departA(d.naissance, x) >= lim) || 65; d.depart = R.departA(d.naissance, a); if (d.depart < lim) d.depart = R.finMois(lim); }
+    if (!d.comparer.length) d.comparer = [55, 57, 60, 62, 64].filter(a => R.departA(d.naissance, a) >= (d.rdv || auj)).slice(0, 4);
+  }
+  const manque = () => (!d.naissance ? "la date de naissance" : !d.salaireAnnuel ? "le salaire brut annuel" : "");
+  function comparaisons() { return [...new Set([...d.comparer.map(a => R.departA(d.naissance, a)), d.depart])].sort().slice(0, 5).map(x => R.scenario(d, x)); }
+  function resultat() {
+    departDefaut(); const z = $("#resultat"), m = manque();
+    if (m) { z.innerHTML = `<div class="carte vide">Il manque ${m}. <button class="btn sec" data-aller="2">Compléter la situation</button></div>`; $("#ages").innerHTML = ""; return; }
+    $("#moisDepart").value = d.depart.slice(0, 7);
+    $("#ages").innerHTML = [55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65].map(a => [a, R.departA(d.naissance, a)]).filter(x => x[1] >= R.finMois(d.rdv || auj)).map(([a, s]) => `<button type="button" data-dep="${s}" class="${s === d.depart ? "on" : ""}" title="${dl(s)}">${a} ans</button>`).join("");
+    const r = R.scenario(d, d.depart), der = r.phases[r.phases.length - 1], al = R.alertes(d, r), cp = comparaisons();
+    const lignesC = [["Départ", x => dl(x.depart)], ["Annuités CRPN", x => Rap.n2(x.crpn.annuites)], ["Décote CRPN", x => (x.crpn.tauxDecote ? Rap.pc(x.crpn.tauxDecote, 1) : "Aucune")], ["Pension CRPN brute", x => eur(x.crpn.pension)], ["Indemnité de départ brute", x => (x.prime.montant ? eur(x.prime.montant) : "-")], ["Net juste après le départ", x => eur(x.phases[0].net)], ["Net pendant le chômage", x => { const p = x.phases.find(p => p.are); return p ? eur(p.net) : "-"; }], ["Trimestres à la retraite", x => `${x.base.trim} / ${x.regle.trimestres}`], ["Net à la retraite", x => eur(x.phases[x.phases.length - 1].net)]];
+    z.innerHTML = `<div class="chiffres" style="margin:0"><div class="chiffre"><b>${r.prime.montant ? eur(r.prime.montant) : "-"}</b><span>indemnité de départ, brut</span></div><div class="chiffre"><b>${eur(r.phases[0].net)}</b><span>net par mois juste après le départ</span></div><div class="chiffre"><b>${eur(der.net)}</b><span>net par mois à la retraite, dès le ${dl(der.debut)}</span></div><div class="chiffre"><b>${Rap.n2(r.crpn.annuites)}</b><span>annuités CRPN au départ${r.crpn.date30 && r.crpn.annuites < 30 ? `, 30 atteintes vers ${r.crpn.date30.slice(0, 7).split("-").reverse().join("/")}` : ""}</span></div></div>
+      <div class="frise-boite">${F.svg(r, R)}</div>
+      ${al.length ? `<div class="carte"><h2><span class="pastille"></span><span>Points à vérifier avec l'adhérent</span></h2>${al.map(a => `<div class="alerte"><b>${esc(a.titre)}</b>${esc(a.detail)}</div>`).join("")}</div>` : ""}
+      <div class="carte"><h2><span class="pastille"></span><span>Comparer les dates de départ</span></h2><p class="aide">Cochez les âges à comparer, quatre au plus. Ils figurent dans le compte rendu.</p><div class="ages" id="ages-c">${[55, 56, 57, 58, 59, 60, 61, 62, 63, 64].filter(a => R.departA(d.naissance, a) >= (d.rdv || auj)).map(a => `<button type="button" data-cmp="${a}" aria-pressed="${d.comparer.includes(a)}" class="${d.comparer.includes(a) ? "on" : ""}">${a} ans</button>`).join("")}</div>
+        <div style="overflow-x:auto;margin-top:12px"><table class="tab-r"><thead><tr><th></th>${cp.map(x => `<th class="d ${x.depart === d.depart ? "sel" : ""}">${F.ageT(x.ageDepart)}</th>`).join("")}</tr></thead><tbody>${lignesC.map(([t, f]) => `<tr><td><b>${t}</b></td>${cp.map(x => `<td class="d ${x.depart === d.depart ? "sel" : ""}" style="font-weight:600;color:inherit">${f(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>
+      <div class="carte"><h2><span class="pastille"></span><span>Le détail des calculs</span></h2><div style="overflow-x:auto"><table class="tab-r"><tbody>${Rap.calculs(d, r).map(([t, ls]) => `<tr class="tg"><td colspan="3">${t}</td></tr>${ls.map(l => `<tr><td><b>${esc(l[0])}</b></td><td class="f">${esc(l[1])}</td><td class="d">${esc(l[2])}</td></tr>`).join("")}`).join("")}</tbody></table></div>
+      <p class="aide" style="margin-top:12px">Mesure 2 : ${r.m2.ouverte ? `ouverte le ${dl(r.m2.debut)}` : esc(r.m2.motif)} Mesure 3 : ${r.m3.ouverte ? `ouverte le ${dl(r.m3.debut)}` : esc(r.m3.motif)}</p></div>`;
+    garder();
+  }
+  $("#moisDepart").addEventListener("change", e => { if (/^\d{4}-\d\d$/.test(e.target.value)) { d.depart = R.finMois(e.target.value + "-01"); resultat(); } });
+  $("#etape-3").addEventListener("click", e => {
+    const b = e.target.closest("[data-dep]"), c = e.target.closest("[data-cmp]");
+    if (b) { d.depart = b.dataset.dep; resultat(); }
+    if (c) { const a = Number(c.dataset.cmp), y = window.scrollY; d.comparer = d.comparer.includes(a) ? d.comparer.filter(x => x !== a) : [...d.comparer, a].sort((p, q) => p - q).slice(-4); resultat(); window.scrollTo(0, y); }
+  });
+
+  /* ---------- Compte rendu ---------- */
+  let url = null;
+  async function produire() { return Rap.generer(d, R.scenario(d, d.depart), comparaisons(), { exemple: d.exemple }); }
+  async function apercu() {
+    const msg = $("#msg-pdf"), m = manque(); if (m) { msg.textContent = `Il manque ${m}.`; $("#apercu").hidden = true; return; } departDefaut(); msg.textContent = "Préparation…";
+    try { const { doc } = await produire(); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(doc.output("blob")); $("#apercu").src = url; $("#apercu").hidden = false; msg.textContent = ""; } catch (e) { msg.textContent = `Le PDF n'a pas pu être préparé : ${e.message}`; }
+  }
+  $("#notes").addEventListener("input", e => { d.notes = e.target.value; garder(); });
+  $("#voir-pdf").addEventListener("click", apercu);
+  $("#pdf").addEventListener("click", async () => { if (manque()) return apercu(); const { doc, nom } = await produire(); doc.save(nom); });
+
+  /* ---------- Dossier ---------- */
+  $("#menePar").addEventListener("change", e => { d.menePar = e.target.value.trim(); ecrire("menePar", d.menePar); garder(); });
+  $("#nouveau").addEventListener("click", () => { if (d.naissance && !d.exemple && !confirm("Effacer cet entretien ? Enregistrez d'abord le dossier si vous voulez le garder.")) return; d = vide(); garder(); $("#msg").textContent = ""; aller(1); });
+  $("#enregistrer").addEventListener("click", () => { const b = new Blob([JSON.stringify({ format: "bilan-retraite-pnc", version: 1, dossier: d })], { type: "application/json" }), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `Dossier-retraite_${(d.identite.nom || "sans-nom").replace(/[^A-Za-z0-9-]+/g, "-")}_${d.rdv}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
+  $("#ouvrir").addEventListener("click", () => $("#fichier-dossier").click());
+  $("#fichier-dossier").addEventListener("change", async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (o.format !== "bilan-retraite-pnc") throw 0; d = Object.assign(vide(), o.dossier); garder(); aller(3); } catch (x) { alert("Ce fichier n'est pas un dossier retraite."); } e.target.value = ""; });
+  $("#exemple").addEventListener("click", () => {
+    if (d.naissance && !d.exemple && !confirm("Remplacer l'entretien en cours par l'exemple ?")) return;
+    const I = { 1998: 28.9, 1999: 28.919, 2000: 28.2035, 2001: 27.9753, 2002: 28.1537, 2003: 28.0042, 2004: 27.6935, 2005: 28.5663, 2006: 28.8764, 2007: 29.3529, 2008: 29.7962, 2009: 30.4, 2010: 30.9365, 2011: 31.1917, 2012: 31.8525, 2013: 32.2694, 2014: 32.4688, 2015: 32.5517, 2016: 32.5646, 2017: 32.7441, 2018: 33.1, 2019: 33.7, 2020: 34, 2021: 34.05, 2022: 35, 2023: 37.1, 2024: 38.303, 2025: 38.7371 };
+    d = Object.assign(vide(), { exemple: true, identite: { prenom: "Camille", nom: "MARTIN", matricule: "" }, naissance: "1970-05-14", enfants: 2, trimEnfants: 16, emploi: "CC", classe: "C1", echelon: 9, embauche: "1998-04-01", salaireAnnuel: 58000, brut36: 4350, joursCP: 10, pero: 14500, cnav: { requis: 172, trimestres: 124, arreteAu: "2026-01-01" }, notes: "Camille hésite entre 57 et 60 ans.\nDemander la notification de droits CRPN à jour avant de décider." });
+    d.crpn = { lignes: Object.entries(I).map(([a, i]) => { a = Number(a); const s = 26500 + (a - 1998) * 1130; return { du: `${a}-01-01`, au: `${a}-12-31`, nature: "TAUX NORMAL", type: "TO", jours: a === 1998 ? 270 : 360, salaire: Math.round((a === 1998 ? 0.75 : 1) * s * (a < 2002 ? 6.55957 : 1)), devise: a < 2002 ? "FRF" : "EUR", indice: i }; }) };
+    d.depart = R.departA(d.naissance, 57); d.menePar = lire("menePar") || ""; departDefaut(); garder(); docs(); aller(3);
+  });
+
+  docs();
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
