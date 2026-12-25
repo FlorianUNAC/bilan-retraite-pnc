@@ -51,11 +51,40 @@
     g.texte("Nets mensuels estimés, avant impôt, en euros d'aujourd'hui · durées non à l'échelle", x, y + h, 7.2, { coul: C.gris });
   }
 
+  /* Tableau-frise : une ligne par revenu, une colonne par période. mode : "brut" ou "net" */
+  const hauteurLignes = (r, H = 7.6) => 13 + (lignesDe(r).length + 1) * H;
+  function lignesDe(r) {
+    const L = ["crpn", "bonif", "maj", "m2", "m3", "are", "base", "autres"].filter(c => r.phases.some(p => p.elements.some(e => e.cle === c)));
+    if (r.chomage.ouvert && !L.includes("are")) L.push("are"); return L;
+  }
+  function dessinerLignes(g, r, o, R, mode) {
+    const { x, y, w } = o, lab = 47, ph = r.phases, H = o.H || 7.6, x0 = x + lab + 2, W = w - lab - 2, mini = Math.min(24, W / ph.length * 0.8), dur = ph.map(p => (p.fin ? R.jours(p.debut, p.fin) : 1300)), som = dur.reduce((s, d) => s + d, 0), larg = dur.map(d => mini + (W - mini * ph.length) * d / som);
+    const xs = []; larg.reduce((c, l, i) => { xs[i] = c; return c + l; }, x0);
+    // Âges et dates
+    g.rect(x, y, lab, 11, C.prune, 1.4); g.texte("Mon âge", x + 3, y + 6.9, 8.6, { gras: true, coul: C.blanc });
+    ph.forEach((p, i) => { g.rect(xs[i], y, larg[i] - 0.8, 11, p.fin ? C.fr : C.prune, 1.4); const court = `${p.age.a} ans${p.age.m ? ` ${p.age.m} m.` : ""}`; g.texte(court, xs[i] + 2, y + 4.8, 8.4, { gras: true, coul: C.blanc }); g.texte(p.fin || larg[i] < 34 ? dateC(p.debut) : `${dateC(p.debut)}, à vie`, xs[i] + 2, y + 8.9, 6.2, { coul: C.blanc }); });
+    let yy = y + 13;
+    const ch = r.chomage, noms = { are: ch.ouvert ? `Chômage, ${Math.round(R.jours(ch.debut, ch.fin) / 30.44)} mois` : "Chômage", base: "Pension CNAV", maj: "Majoration CRPN" };
+    for (const c of lignesDe(r)) {
+      const s = SOURCES[c]; g.rect(x, yy, lab, H - 1, s.fond, 1.2); g.texte(noms[c] || s.nom, x + 3, yy + H * 0.6, 7.8, { gras: true, coul: s.txt });
+      ph.forEach((p, i) => {
+        const e = p.elements.find(z => z.cle === c), car = c === "are" && ch.ouvert && p.debut < ch.debut;
+        if (e) { g.rect(xs[i], yy, larg[i] - 0.8, H - 1, s.fond, 1.2); g.texte(eur(e[mode]), xs[i] + (larg[i] - 0.8) / 2, yy + H * 0.61, 8.4, { gras: true, coul: s.txt, align: "center" }); }
+        else { g.rect(xs[i], yy, larg[i] - 0.8, H - 1, car ? "#D9D4D6" : "#F6F4F5", 1.2); if (car) g.texte(larg[i] > 30 ? `Carence ${ch.carence} j` : `${ch.carence} j`, xs[i] + (larg[i] - 0.8) / 2, yy + H * 0.6, 7, { coul: C.encre, align: "center" }); }
+      });
+      yy += H;
+    }
+    g.rect(x, yy, lab, H, C.encre, 1.2); g.texte(mode === "brut" ? "Total brut" : "Total net", x + 3, yy + H * 0.66, 8.8, { gras: true, coul: C.blanc });
+    ph.forEach((p, i) => { g.rect(xs[i], yy, larg[i] - 0.8, H, C.encre, 1.2); g.texte(eur(p[mode]), xs[i] + (larg[i] - 0.8) / 2, yy + H * 0.67, 9.4, { gras: true, coul: C.blanc, align: "center" }); });
+    return yy + H;
+  }
+
   const PT = 0.352778;
   const xml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   let cv = null; const mesure = (t, taille, gras) => { cv = cv || document.createElement("canvas").getContext("2d"); cv.font = `${gras ? 700 : 400} 100px T1, T1c, Inter, sans-serif`; return cv.measureText(t).width / 100 * taille * PT; };
   const coupeur = larg => (t, taille, gras, max) => { const out = []; let c = ""; for (const m of String(t).split(" ")) { const e = c ? `${c} ${m}` : m; if (c && larg(e, taille, gras) > max) { out.push(c); c = m; } else c = e; } out.push(c); return out; };
-  function svg(r, R, w = 268, h = 131) {
+  function svg(r, R, mode) {
+    const w = 268, h = mode ? hauteurLignes(r) + 2 : 131;
     const s = [], g = {
       rect: (x, y, w, h, f, r) => s.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(r || 0).toFixed(2)}" fill="${f}"/>`),
       ligne: (a, b, c, d, k, e) => s.push(`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${k}" stroke-width="${e}" stroke-linecap="round"/>`),
@@ -64,21 +93,22 @@
       texte: (t, x, y, k, o = {}) => s.push(`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${(k * PT).toFixed(3)}" font-weight="${o.gras ? 700 : 400}" fill="${o.coul || C.encre}" text-anchor="${o.align === "center" ? "middle" : o.align === "right" ? "end" : "start"}">${xml(t)}</text>`),
       largeur: mesure, couper: coupeur(mesure)
     };
-    dessiner(g, r, { x: 1, y: 1, w: w - 2, h: h - 2, fond: "#EBEBEB" }, R);
+    if (mode) dessinerLignes(g, r, { x: 1, y: 1, w: w - 2 }, R, mode); else dessiner(g, r, { x: 1, y: 1, w: w - 2, h: h - 2, fond: "#EBEBEB" }, R);
     return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Frise des revenus après le départ" xmlns="http://www.w3.org/2000/svg">${s.join("")}</svg>`;
   }
-  function pdf(doc, r, R, boite, P) {
+  function pdf(doc, r, R, boite, P, mode) {
     const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
     const police = (t, g) => { doc.setFont("VPT1", g ? "bold" : "normal"); doc.setFontSize(t); };
     const larg = (t, k, gr) => { police(k, gr); return doc.getTextWidth(P(t)); };
-    dessiner({
+    const g = {
       rect: (x, y, w, h, f, r) => { doc.setFillColor(...rgb(f)); r ? doc.roundedRect(x, y, w, h, r, r, "F") : doc.rect(x, y, w, h, "F"); },
       ligne: (a, b, c, d, k, e) => { doc.setDrawColor(...rgb(k)); doc.setLineWidth(e); doc.line(a, b, c, d); },
       rond: (x, y, r, f, b) => { doc.setFillColor(...rgb(f)); doc.setDrawColor(...rgb(b)); doc.setLineWidth(0.9); doc.circle(x, y, r, "FD"); },
       poly: (p, f) => { doc.setFillColor(...rgb(f)); doc.lines(p.slice(1).map((q, i) => [q[0] - p[i][0], q[1] - p[i][1]]), p[0][0], p[0][1], [1, 1], "F", true); },
       texte: (t, x, y, k, o = {}) => { police(k, o.gras); doc.setTextColor(...rgb(o.coul || C.encre)); doc.text(P(t), x, y, { align: o.align || "left" }); },
       largeur: larg, couper: coupeur(larg)
-    }, r, boite, R);
+    };
+    return mode ? dessinerLignes(g, r, boite, R, mode) : dessiner(g, r, boite, R);
   }
-  root.Frise = { svg, pdf, SOURCES, eur, dateC, ageT, duree };
+  root.Frise = { svg, pdf, hauteurLignes, lignesDe, SOURCES, eur, dateC, ageT, duree };
 })(window);

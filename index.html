@@ -54,7 +54,7 @@
         <p class="aide">Déposez tout d'un coup, dans n'importe quel ordre. Les PDF téléchargés depuis les sites sont lus exactement ; les captures d'écran et les photos fonctionnent aussi, à relire.</p>
         <button class="btn fin" type="button" id="exemple" style="padding-left:0">Voir un exemple fictif</button>
       </div>
-      <label class="depot" id="depot"><img src="img/factures.svg" alt=""><span><b>Déposer les documents</b><small>PDF ou images · lus sur cet appareil</small></span><input type="file" id="fichiers" accept="application/pdf,.pdf,image/*" multiple hidden></label>
+      <label class="depot" id="depot"><img src="img/factures.svg" alt=""><span><b>Déposer les documents</b><small>PDF, images ou calculateurs Excel · lus sur cet appareil</small></span><input type="file" id="fichiers" accept="application/pdf,.pdf,image/*,.xlsx,.xlsm" multiple hidden></label>
       <div class="msg-import" id="msg" aria-live="polite"></div>
     </div>
     <div class="carte">
@@ -67,6 +67,7 @@
 
   <section class="etape" id="etape-2"><div class="pile">
     <div id="form" class="pile"></div>
+    <details class="carte" id="bloc-sam"><summary>Retraite de base : salaires année par année</summary><div id="sam-annees"></div></details>
     <details class="carte" id="bloc-carriere"><summary>Carrière CRPN année par année</summary><div id="carriere"></div></details>
     <div class="actions"><button class="btn fin" data-aller="1">Documents</button><div class="d"><button class="btn prim" data-aller="3">Voir la frise</button></div></div>
   </div></section>
@@ -102,6 +103,7 @@
 <script src="js/import-af.js"></script>
 <script src="js/import-image.js"></script>
 <script src="js/regles.js"></script>
+<script src="js/classeurs.js"></script>
 <script src="js/lecture.js"></script>
 <script src="js/frise.js"></script>
 <script src="js/rapport.js"></script>

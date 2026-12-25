@@ -25,7 +25,8 @@
       const m = t.match(/(\d\d\/\d\d\/\d{4})\s*(?:AU )?(\d\d\/\d\d\/\d{4})\s*(.+?)\s+(T[A-Z0])\s+(\d{1,3})(?!\d)(.*)$/);
       if (!m) { if (/^\d\d\/\d\d\/\d{4} \d\d\/\d\d\/\d{4}/.test(t)) refusees.push(t); continue; }
       const l = { du: iso(m[1]), au: iso(m[2]), nature: m[3].trim(), type: m[4] === "T0" ? "TO" : m[4], jours: Number(m[5]) }, reste = m[6].trim();
-      if (l.type !== "TO") l.type = "TG";
+      if (l.type === "TR") l.type = "TO"; // temps racheté : compté avec le temps cotisé
+      if (l.type !== "TO" && l.type !== "TE") l.type = "TG";
       const d = reste.match(/^(.*?)(FRF|EUR|FF)\s+([\d,. ]+)$/);
       if (d) {
         l.devise = d[2] === "EUR" ? "EUR" : "FRF";
@@ -136,6 +137,7 @@
   }
 
   async function lireFichier(fichier, progres) {
+    if (/\.xls[xm]$/i.test(fichier.name)) return [root.Classeurs.lire(await root.Classeurs.ouvrir(await fichier.arrayBuffer()))];
     const estPDF = /pdf$/i.test(fichier.type) || /\.pdf$/i.test(fichier.name);
     if (/heic|heif/i.test(fichier.type) || /\.hei[cf]$/i.test(fichier.name)) throw new Error("format HEIC non lisible : refaites la capture en PNG ou JPEG");
     if (estPDF) {
@@ -159,7 +161,7 @@
     return l.map(x => ({ str: x.words.map(w => w.text).join(" "), transform: [1, 0, 0, 1, x.bbox.x0, -(x.bbox.y0 + x.bbox.y1) / 2], width: x.bbox.x1 - x.bbox.x0 }));
   }
 
-  const NOMS = { "crpn-releve": "Relevé de carrière CRPN", "crpn-notification": "Notification de droits CRPN", "crpn-simulation": "Simulation CRPN", "info-retraite": "Relevé de carrière Info Retraite", "attestation-employeur": "Attestation employeur (salaires)", bulletin: "Bulletin de paie", inconnu: "Document non reconnu" };
+  const NOMS = { "crpn-releve": "Relevé de carrière CRPN", "crpn-notification": "Notification de droits CRPN", "crpn-simulation": "Simulation CRPN", "info-retraite": "Relevé de carrière Info Retraite", "attestation-employeur": "Attestation employeur (salaires)", bulletin: "Bulletin de paie", "calc-pensions": "Calculateur de pension nette", "calc-are": "Calculateur ARE", "calc-tauxplein": "Calcul du taux plein CRPN", "calc-cnav": "Recalcul de la pension CNAV", "calc-indemnite": "Estimation de l'indemnité de départ", inconnu: "Document non reconnu" };
   const API = { NOMS, plat, genre, lignesDe, lirePages, lireFichier, lireReleveCRPN, lireNotificationCRPN, lireSimulationCRPN, lireInfoRetraite, lireAttestation };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.Lecture = API;
 })(typeof window !== "undefined" ? window : globalThis);

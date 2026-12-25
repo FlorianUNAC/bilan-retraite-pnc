@@ -12,17 +12,22 @@
       2015: 38040, 2016: 38616, 2017: 39228, 2018: 39732, 2019: 40524, 2020: 41136, 2021: 41136, 2022: 41136, 2023: 43992, 2024: 46368, 2025: 47100, 2026: 48060, 2027: 48900 },
     crpn: {
       ivsc: 39.0668, ivscAnnee: 2026, taux1: 0.0185, taux2: 0.014, majoration: 0.008, bonification: 0.0012, talonJour: 0.21364,
-      prelevements: 0.101, decoteParAnnuite: 0.05,
+      decoteParAnnuite: 0.05,
       // Annuités de référence pour les PNC nés avant 1971 (pension demandée à partir de 55 ans)
       annuitesRef: { 1962: 21, 1963: 22, 1964: 23, 1965: 24, 1966: 25, 1967: 26, 1968: 27, 1969: 28, 1970: 29 }
     },
-    cnav: { prelevements: 0.091, decoteTrim: 0.00625, trimSalaire: 1803, // salaire validant un trimestre (2026)
-      // Revalorisation des salaires portés au compte, par année d'effet (approchée)
+    cnav: { decoteTrim: 0.00625, trimSalaire: 1803, // salaire validant un trimestre (2026)
+      // Coefficients de revalorisation 2026 des salaires portés au compte
+      coef: { 2001: 1.449, 2002: 1.418, 2003: 1.395, 2004: 1.374, 2005: 1.348, 2006: 1.324, 2007: 1.302, 2008: 1.29, 2009: 1.279, 2010: 1.267, 2011: 1.256, 2012: 1.231, 2013: 1.205, 2014: 1.191, 2015: 1.191,
+        2016: 1.19, 2017: 1.19, 2018: 1.181, 2019: 1.164, 2020: 1.153, 2021: 1.149, 2022: 1.137, 2023: 1.085, 2024: 1.031, 2025: 1.009 },
+      // Avant 2001 : revalorisations annuelles, par année d'effet (approchées)
       reval: { 2026: 1.009, 2025: 1.022, 2024: 1.053, 2023: 1.008, 2022: 1.0514, 2021: 1.004, 2020: 1.01, 2019: 1.003, 2018: 1, 2017: 1.008, 2016: 1, 2015: 1.001, 2014: 1, 2013: 1.013, 2012: 1.021, 2011: 1.021, 2010: 1.009,
         2009: 1.01, 2008: 1.0191, 2007: 1.018, 2006: 1.018, 2005: 1.02, 2004: 1.017, 2003: 1.015, 2002: 1.022, 2001: 1.022, 2000: 1.005, 1999: 1.012, 1998: 1.011, 1997: 1.011, 1996: 1.02, 1995: 1.012, 1994: 1.02,
         1993: 1.013, 1992: 1.028, 1991: 1.025, 1990: 1.034 } },
     dfs: { taux: 0.26, plafond: 7600 },
-    are: { taux: 0.57, taux2: 0.404, fixe: 13.18, plancher: 32.13, plafondSJR: 0.75, jours55: 685, jours57: 822, diviseur: 111.8, differeMax: 150, attente: 7, cpMax: 30, prelevements: 0.10 },
+    are: { taux: 0.57, taux2: 0.404, fixe: 13.18, plancher: 32.13, plafondSJR: 0.75, jours55: 685, jours57: 822, diviseur: 111.8, differeMax: 150, attente: 7, cpMax: 30, retraite: 0.03, assiette: 0.9825, seuilCSG: 61 },
+    // Prélèvements sur les pensions : CSG selon le revenu fiscal de référence (RFR 2024 pour 2026, métropole), CRDS, CASA, et 1 % maladie sur la CRPN et la majoration
+    csg: { crds: 0.005, casa: 0.003, maladie: 0.01, seuils: [[0.038, 13048, 6968], [0.066, 17057, 9110], [0.083, 26472, 14132]] },
     // Valeur du mois de l'indemnité de départ, 1er avril 2026 (NA 26.03, point 6), échelons 1 à 10
     primeMois: {
       HST: {
@@ -112,21 +117,21 @@
 
   /* Carrière CRPN projetée jusqu'au départ */
   function carriereCRPN(d, depart, B = BAREMES) {
-    const c = d.crpn || {}, lots = []; let TG = 0, fin = null, source = "";
+    const c = d.crpn || {}, lots = []; let TG = 0, TE = 0, fin = null, source = "";
     const TO = (c.lignes || []).filter(l => l.type === "TO");
     const joursTO = TO.reduce((s, l) => s + l.jours, 0);
     // Relevé incomplet (page manquante) : la notification, qui porte le total, sert de base
     if (TO.length && !(c.onereux > joursTO + 1 && c.sqm)) {
       source = "releve";
       for (const l of c.lignes) {
-        if (l.type === "TO") lots.push({ jours: l.jours, q: salaireIndiceQuotidien(l), an: anneeDe(l.au) }); else TG += l.jours;
+        if (l.type === "TO") lots.push({ jours: l.jours, q: salaireIndiceQuotidien(l), an: anneeDe(l.au) }); else if (l.type === "TE") TE += l.jours; else TG += l.jours;
         fin = fin ? max(fin, l.au) : l.au;
       }
       fin = `${anneeDe(fin)}-12-31`; // le relevé est arrêté à la fin de la dernière année déclarée
-    } else if (c.onereux && (c.sqm || c.pension)) {
+    } else if (c.onereux) {
       source = "notification";
       fin = c.arreteAu || `${(c.valeur || B.crpn.ivscAnnee) - 1}-12-31`; TG = c.gratuit || 0;
-      const ivsc = c.indice || B.crpn.ivsc, q = c.sqm || c.pension * 12 / B.crpn.taux1 / ivsc / c.onereux;
+      const ivsc = c.indice || B.crpn.ivsc, q = c.sqm || (c.pension || 0) * 12 / B.crpn.taux1 / ivsc / c.onereux;
       if (c.onereux <= 9000) lots.push({ jours: c.onereux, q });
       else {
         lots.push({ jours: 9000, q });
@@ -145,7 +150,7 @@
       if (j) { lots.push({ jours: j * quot, q: sal / (360 * quot) / B.crpn.ivsc, an: anneeDe(debut), projete: true }); TG += j * (1 - quot); joursProjetes += j; }
       debut = plusJours(f, 1);
     }
-    return { lots, TG, europeen: c.europeen || 0, source, fin, joursProjetes, TO: lots.reduce((s, l) => s + l.jours, 0), TOavant: avantTO, TGavant };
+    return { lots, TG, europeen: TE || c.europeen || 0, source, fin, joursProjetes, TO: lots.reduce((s, l) => s + l.jours, 0), TOavant: avantTO, TGavant };
   }
 
   // Annuités à réunir pour une pension sans décote
@@ -170,8 +175,10 @@
     // Date à laquelle les annuités de référence sont atteintes (en continuant au même rythme)
     const cible = annuitesRequises(d.naissance, 55, B) * 360, actuel = car.TOavant + car.TGavant + (car.europeen || 0);
     const dateRef = car.fin ? (actuel >= cible ? null : plusJours(car.fin, Math.ceil((cible - actuel) / 360 * 365.25))) : null;
-    const date30 = car.fin ? (actuel >= 10800 ? null : plusJours(car.fin, Math.ceil((10800 - actuel) / 360 * 365.25))) : null;
-    return { ...car, annuites, effet, ageEffet, reportee, ref, manque, tauxDecote, avantDecote: p.brut, calcul: p, forcee, pension, majoration, majPossible, bonification, pmss, ann25, dateRef, date30, joursActuels: actuel };
+    // Date du taux plein à 30 annuités : 10 800 jours validés, puis 1er du mois suivant
+    let date30 = null, reste30 = 0;
+    if (car.fin && actuel < 10800) { let an = car.fin; reste30 = Math.round(10800 - actuel); while (reste30 > 360) { an = `${anneeDe(an) + 1}-12-31`; reste30 -= 360; } date30 = plusJours(finMois(plusJours(plusMois(an, Math.floor(reste30 / 30)), reste30 % 30)), 1); }
+    return { ...car, annuites, effet, ageEffet, reportee, ref, manque, tauxDecote, avantDecote: p.brut, calcul: p, forcee, pension, majoration, majPossible, bonification, pmss, ann25, dateRef, date30, reste30, joursActuels: actuel };
   }
 
   /* ---------- Indemnité de départ ---------- */
@@ -180,16 +187,19 @@
     const ag = age(d.naissance, depart), salMois = (Number(d.salaireAnnuel) || 0) / 12;
     const anc = anciennete(d, depart);
     const legale = salMois * (Math.min(10, anc) / 4 + Math.max(0, anc - 10) / 3);
-    if (ag.a < 55) return { montant: 0, motif: "Avant 55 ans, le départ est une démission : pas d'indemnité de licenciement ni de chômage.", legale: 0, mois: 0 };
+    if (Number(d.primeForcee) > 0 && depart === d.depart) { const m = Number(d.primeForcee), an = Number(d.salaireAnnuel) || 0, ex = ag.a < 55 ? 0 : Math.max(legale, m / 2, Math.min(an * 2, 6 * derniereValeur(B.pass, anneeDe(depart)))); return { type: "saisie", montant: m, mois: salMois ? m / salMois : 0, valeurMois: salMois, legale, exoneree: ex, imposable: Math.max(0, m - ex), salMois }; }
+    if (ag.a < 55) return { montant: 0, motif: "Avant 55 ans : pas de chômage, et indemnité entièrement imposable. Son montant est à demander à la gestion.", legale: 0, mois: 0 };
+    // Tranches d'âge Air France : le jour anniversaire appartient encore à la tranche précédente
+    const jourJ = plusMois(d.naissance, ag.a * 12) === depart && ag.a > 55, tr = jourJ ? ag.a - 1 : ag.a, transitoire = !d.embauche || d.embauche < "2022-12-20";
     let r;
-    if (ag.a < 60) {
+    if (tr < 60 && transitoire) {
       const d56 = plusMois(d.naissance, 56 * 12), ref = `${d56.slice(0, 7)}-01`, anc56 = d.anciennete56 ? Number(d.anciennete56) : anciennete(d, min(ref, depart));
-      const abat = 0.05 * (ag.a - 55), base = 12 + anc56 * 4 / 27, mois = base * (1 - abat);
+      const abat = 0.05 * (tr - 55), base = Math.min(12, anc56) + anc56 * 4 / 27, mois = Math.round(base * (1 - abat) * 100) / 100;
       const g = (B.primeMois[d.emploi] || {})[d.classe], vm = Number(d.valeurMois) || (g ? g[Math.min(10, Math.max(1, Number(d.echelon) || 1)) - 1] : 0);
       r = { type: "avant60", anc56, abattement: abat, base, mois, valeurMois: vm, montant: mois * vm };
     } else {
-      const mois = Math.min(9, 2 + anc * 7 / 30), vm = Number(d.valeurMoisReel) || salMois;
-      r = { type: "apres60", anc, mois, valeurMois: vm, montant: mois * vm };
+      const mois = Math.round((Math.min(7, anc * 7 / 30) + (tr >= 60 ? 2 : 0)) * 100) / 100, vm = Number(d.valeurMoisReel) || salMois;
+      r = { type: tr >= 60 ? "apres60" : "embauche2022", anc, mois, valeurMois: vm, montant: mois * vm };
     }
     const annuel = Number(d.salaireAnnuel) || 0;
     r.legale = legale; r.exoneree = Math.max(legale, r.montant / 2, Math.min(annuel * 2, 6 * derniereValeur(B.pass, anneeDe(depart)))); r.imposable = Math.max(0, r.montant - r.exoneree);
@@ -206,16 +216,27 @@
     const sjr = moyenne * 36 / 1095, jour = Math.min(Math.max(A.taux * sjr, A.taux2 * sjr + A.fixe, A.plancher), A.plafondSJR * sjr);
     const supra = Math.max(0, prime.montant - prime.legale), calcule = Math.min(A.differeMax, Math.floor(supra / A.diviseur));
     // Règle retenue au stage : une indemnité de plus de 6 mois de salaire entraîne le différé maximal
-    const max6 = prime.mois > 6, specifique = d.differe !== "" && d.differe !== undefined && d.differe !== null ? Math.min(A.differeMax, Number(d.differe)) : max6 ? A.differeMax : calcule;
+    const max6 = prime.mois > 6 || !prime.montant, specifique = d.differe !== "" && d.differe !== undefined && d.differe !== null ? Math.min(A.differeMax, Number(d.differe)) : max6 ? A.differeMax : calcule;
     const cp = Math.min(A.cpMax, Number(d.joursCP) || 0), carence = specifique + cp + A.attente;
     const debut = plusJours(depart, 1 + carence), duree = ag.a >= 57 ? A.jours57 : A.jours55, finTheorique = plusJours(debut, duree);
     return { ouvert: true, sjr, jour, supra, calcule, specifique, cp, attente: A.attente, carence, debut, duree, finTheorique, fin: finTheorique, mensuelBrut: jour * 30 };
   }
+  /* ---------- Prélèvements sociaux ---------- */
+  function prelevements(d, B = BAREMES) {
+    const C = B.csg; let csg = 0.083, source = "Taux normal par défaut";
+    if (d.csg !== undefined && d.csg !== "" && d.csg !== "auto") { csg = Number(d.csg); source = "Taux choisi"; }
+    else if (d.rfr !== undefined && d.rfr !== "" && d.rfr !== null) { csg = 0; const p = Math.max(1, Number(d.parts) || 1); for (const [t, s, pas] of C.seuils) if (Number(d.rfr) >= s + pas * (p - 1)) csg = t; source = "D'après le revenu fiscal de référence"; }
+    const crds = csg ? C.crds : 0, casa = csg >= 0.066 ? C.casa : 0, maladie = csg ? C.maladie : 0;
+    return { csg, crds, casa, maladie, source, cnav: csg + crds + casa, crpn: csg + crds + casa + maladie, areCSG: csg === 0 ? 0 : csg === 0.038 ? 0.038 : 0.062, areCRDS: crds };
+  }
+
   // Allocation mensuelle après déduction de la pension CRPN (hors majoration)
-  function areMensuelle(ch, pensionNette, ageAns, B = BAREMES) {
+  function areMensuelle(ch, pensionNette, ageAns, B = BAREMES, pr = prelevements({}, B)) {
     const t = ageAns >= 60 ? 0.75 : ageAns >= 55 ? 0.5 : 0.25, plancher = B.are.plancher * 30;
     const brut = Math.max(Math.min(plancher, ch.mensuelBrut), ch.mensuelBrut - t * pensionNette), auPlancher = brut <= plancher + 0.01;
-    return { taux: t, brut, net: Math.max(auPlancher ? brut : 0, brut * (1 - B.are.prelevements)), auPlancher };
+    // Retenues, par jour : 3 % du salaire de référence (sans passer sous le minimum), puis CSG et CRDS (sans passer sous 61 €)
+    const A = B.are, j = brut / 30, retraite = Math.min(A.retraite * ch.sjr, Math.max(0, j - A.plancher)), ap = j - retraite, csg = Math.min(ap * A.assiette * pr.areCSG, Math.max(0, ap - A.seuilCSG)), crds = Math.min(ap * A.assiette * pr.areCRDS, Math.max(0, ap - csg - A.seuilCSG));
+    return { taux: t, brut, retraite: retraite * 30, csg: csg * 30, crds: crds * 30, net: (ap - csg - crds) * 30, auPlancher };
   }
 
   /* ---------- Trimestres : années civiles, 4 au plus par an ---------- */
@@ -240,25 +261,27 @@
     if (Number(d.sam) > 0) return { sam: Number(d.sam), source: "saisi", annees: 0 };
     const par = {};
     for (const l of (d.crpn && d.crpn.lignes) || []) if (l.type === "TO" && l.salaire) par[anneeDe(l.au)] = (par[anneeDe(l.au)] || 0) + l.salaire / (l.devise === "FRF" ? 6.55957 : 1);
-    for (const x of (d.cnav && d.cnav.salaires) || []) par[x.an] = Math.max(par[x.an] || 0, x.montant);
+    // Cumuls bruts Sécurité sociale connus : ils priment, et tiennent déjà compte de l'abattement DFS
+    const connus = new Set(); for (const x of (d.cnav && d.cnav.salaires) || []) { par[x.an] = x.montant; connus.add(Number(x.an)); }
     const derniere = Math.max(0, ...Object.keys(par).map(Number)); if (!derniere) return { sam: 0, source: "", annees: 0 };
     for (let a = derniere + 1; a <= anneeDe(depart); a++) par[a] = (Number(d.salaireAnnuel) || 0) * (a === anneeDe(depart) ? Number(depart.slice(5, 7)) / 12 : 1);
-    const coef = an => { let k = 1; for (let a = an + 1; a <= 2026; a++) k *= B.cnav.reval[a] || 1.03; return k; };
-    const vals = Object.entries(par).map(([a, s]) => { a = Number(a); const ab = d.dfs === "non" ? 0 : Math.min(s * B.dfs.taux, B.dfs.plafond); return Math.min(s - ab, derniereValeur(B.pass, a)) * coef(a); }).filter(x => x > 0).sort((x, y) => y - x);
+    const coef = an => { if (an >= 2026) return 1; if (B.cnav.coef[an]) return B.cnav.coef[an]; let k = B.cnav.coef[2001]; for (let a = an + 1; a <= 2001; a++) k *= B.cnav.reval[a] || 1.03; return k; };
+    const detail = Object.entries(par).map(([a, s]) => { a = Number(a); const ab = connus.has(a) || d.dfs === "non" ? 0 : Math.min(s * B.dfs.taux, B.dfs.plafond), pass = derniereValeur(B.pass, a), brut = s - ab, utilise = Math.min(brut, pass); return { an: a, pass, brut, utilise, coef: coef(a), revalorise: utilise * coef(a), connu: connus.has(a), projete: a > derniere }; });
+    const vals = detail.map(x => x.revalorise).filter(x => x > 0).sort((x, y) => y - x);
     const nb = Number(d.trimEnfants) > 0 ? ((d.enfants || 0) >= 2 ? 23 : 24) : 25, pris = vals.slice(0, nb);
-    return { sam: Math.min(pris.reduce((s, x) => s + x, 0) / pris.length, derniereValeur(B.pass, 2027)), source: "estime", annees: pris.length, nb };
+    return { sam: Math.min(pris.reduce((s, x) => s + x, 0) / pris.length, derniereValeur(B.pass, 2027)), source: "estime", annees: pris.length, nb, detail, connus: connus.size };
   }
   function pensionBase(d, date, trim, sam, regle, B = BAREMES) {
-    const moisAvant67 = Math.max(0, age(date, regle.date67).mois), manque = Math.max(0, Math.min(20, Math.max(0, regle.trimestres - trim), Math.ceil(moisAvant67 / 3)));
+    const pr = prelevements(d, B), moisAvant67 = Math.max(0, age(date, regle.date67).mois), manque = Math.max(0, Math.min(20, Math.max(0, regle.trimestres - trim), Math.ceil(moisAvant67 / 3)));
     const taux = 0.5 - manque * B.cnav.decoteTrim, prorata = Math.min(1, trim / regle.trimestres);
     let an = Math.min(sam * taux, derniereValeur(B.pass, 2027) * 0.5) * prorata; if ((d.enfants || 0) >= 3) an *= 1.1;
-    return { date, trim, manque, taux, prorata, mensuel: an / 12, net: an / 12 * (1 - B.cnav.prelevements) };
+    return { date, trim, manque, taux, prorata, mensuel: an / 12, net: an / 12 * (1 - pr.cnav) };
   }
 
   /* ---------- Scénario complet ---------- */
   function scenario(d, depart, B = BAREMES) {
     const regle = regleBase(d.naissance), crpn = droitsCRPN(d, depart, B), prime = indemniteDepart(d, depart, B), ch = chomage(d, depart, prime, crpn, regle, B);
-    const effet = plusJours(depart, 1), k = 1 - B.crpn.prelevements, ageDep = age(d.naissance, depart), d60 = plusMois(d.naissance, 720), d62 = premierSuivant(plusMois(d.naissance, 744));
+    const effet = plusJours(depart, 1), pr = prelevements(d, B), k = 1 - pr.crpn, kb = 1 - pr.cnav, d55 = premierSuivant(plusMois(d.naissance, 660)), ageDep = age(d.naissance, depart), d60 = plusMois(d.naissance, 720), d62 = premierSuivant(plusMois(d.naissance, 744));
     // Taux plein : première date, à partir de l'âge légal, où les trimestres sont réunis (67 ans au plus tard)
     const depTot = max(regle.date, effet);
     let datePlein = regle.date67;
@@ -286,12 +309,12 @@
     if (m3.ouverte && dateBase < m3.fin) m3.fin = max(m3.debut, dateBase);
     const sam = salaireAnnuelMoyen(d, depart, B), tBase = trimestresA(d, dateBase, depart, ch, B);
     const basePens = pensionBase(d, dateBase, tBase.total, sam.sam, regle, B); basePens.detailTrim = tBase;
-    if (Number(d.baseForcee) > 0 && depart === d.depart) { basePens.mensuel = Number(d.baseForcee); basePens.net = basePens.mensuel * (1 - B.cnav.prelevements); basePens.forcee = true; }
+    if (Number(d.baseForcee) > 0 && depart === d.depart) { basePens.mensuel = Number(d.baseForcee); basePens.net = basePens.mensuel * kb; basePens.forcee = true; }
     const base67 = pensionBase(d, max(regle.date67, effet), trimestresA(d, max(regle.date67, effet), depart, ch, B).total, sam.sam, regle, B);
 
     // Découpage en phases
     const bornes = new Set([effet, dateBase]); const ajoute = x => { if (x && x > effet && x < dateBase) bornes.add(x); };
-    ajoute(crpn.effet); ajoute(regle.date);
+    ajoute(crpn.effet); ajoute(regle.date); if (crpn.majPossible) ajoute(d55);
     if (ch.ouvert) { ajoute(ch.debut); ajoute(ch.fin); if (d60 > ch.debut && d60 < ch.fin) ajoute(d60); }
     if (m2.ouverte) ajoute(m2.debut); if (m3.ouverte) { ajoute(m3.debut); ajoute(m3.fin); }
     const bs = [...bornes].sort(), phases = [];
@@ -300,19 +323,19 @@
       const fin = bs[i + 1] || null, a = age(d.naissance, deb).mois / 12, el = [], ajoutEl = (cle, brut, net) => { if (brut > 0.5) el.push({ cle, brut, net: net ?? brut * k }); };
       const enCRPN = deb >= crpn.effet, enCh = ch.ouvert && deb >= ch.debut && deb < ch.fin, enM3 = m3.ouverte && deb >= m3.debut && deb < m3.fin, enM2 = m2.ouverte && deb >= m2.debut && deb < m2.fin;
       if (enCRPN) {
-        ajoutEl("crpn", crpn.pension); ajoutEl("bonif", crpn.bonification);
+        ajoutEl("crpn", crpn.pension); ajoutEl("bonif", crpn.bonification, crpn.bonification * kb);
         if (a >= 55 && deb < regle.date && !(enM3 && m3.montant > crpn.majoration)) { ajoutEl("maj", crpn.majoration); if (enM2) ajoutEl("m2", m2.supplement); }
         if (enM3 && (deb >= regle.date || m3.montant > crpn.majoration)) ajoutEl("m3", m3.montant);
       }
       let are = null;
-      if (enCh) { are = areMensuelle(ch, enCRPN ? (crpn.pension + crpn.bonification) * k : 0, a, B); ajoutEl("are", are.brut, are.net); }
-      if (deb >= dateBase) { ajoutEl("base", basePens.mensuel, basePens.net); if (autres) ajoutEl("autres", autres, autres * (1 - B.cnav.prelevements)); }
+      if (enCh) { are = areMensuelle(ch, enCRPN ? crpn.pension * k + crpn.bonification * kb : 0, a, B, pr); ajoutEl("are", are.brut, are.net); }
+      if (deb >= dateBase) { ajoutEl("base", basePens.mensuel, basePens.net); if (autres) ajoutEl("autres", autres, autres * kb); }
       const nom = deb >= dateBase ? "Retraite" : enCh ? (are.taux === 0.75 ? "Chômage après 60 ans" : "Chômage") : ch.ouvert && deb < ch.debut ? "Carence" : enM3 ? "Mesure 3" : enM2 ? "Mesure 2" : ch.ouvert ? "Après le chômage" : "CRPN seule";
       const pre = phases[phases.length - 1];
       if (pre && pre.nom === nom && pre.elements.length === el.length && pre.elements.every((x, j) => x.cle === el[j].cle && Math.abs(x.net - el[j].net) < 0.01)) { pre.fin = fin; return; }
       phases.push({ nom, debut: deb, fin, age: age(d.naissance, deb), elements: el, are, brut: el.reduce((s, x) => s + x.brut, 0), net: el.reduce((s, x) => s + x.net, 0) });
     });
-    return { depart, effet, ageDepart: ageDep, regle, crpn, prime, chomage: ch, m2, m3, datePlein, dateBase, base: basePens, base67, sam, trimFinChomage: tFin, phases, autres };
+    return { depart, effet, ageDepart: ageDep, regle, crpn, prime, chomage: ch, m2, m3, datePlein, dateBase, base: basePens, base67, sam, trimFinChomage: tFin, phases, autres, prelevements: pr };
   }
 
   // Dernier jour du mois au cours duquel l'âge est atteint
@@ -337,6 +360,8 @@
       if (inc.length) add("Années CRPN incomplètes", inc.map(a => `${a} (${Math.round(ans[a])} j)`).join(", ") + " : moins de 360 jours validés.");
     }
     if (c.liquideTA) add("Droits déjà ouverts en temps alterné", "La pension finale combine la part liquidée en TA et la part restante : reportez le montant de la simulation CRPN dans « Pension CRPN selon simulation ».");
+    if (r.prime.motif) add("Départ avant 55 ans", r.prime.motif);
+    if (r.crpn.source && !r.crpn.forcee && !r.crpn.calcul.sqm) add("Pension CRPN à renseigner", "Les annuités sont connues, pas les salaires : déposez le relevé ou la notification CRPN, ou saisissez le montant d'une simulation.");
     if (d.nbMoisSalaires && d.nbMoisSalaires < 36 && r.chomage.ouvert) add("Salaires pour le chômage", `Moyenne calculée sur ${d.nbMoisSalaires} mois : France Travail en retient 36.`);
     if (!d.trimEnfants && d.enfants > 0) add("Trimestres enfants", "Aucun trimestre enfant n'est ajouté : vérifier s'ils figurent déjà au relevé et à qui ils sont attribués.");
     if (r.crpn.reportee) add("Pension CRPN différée", `Moins de 20 annuités au départ, ou départ trop tôt : la pension s'ouvre le ${r.crpn.effet.split("-").reverse().join("/")}.`);
@@ -351,6 +376,6 @@
     return L;
   }
 
-  const API = { BAREMES, EMPLOIS, CLASSES, scenario, alertes, regleBase, pensionCRPN, tauxValorisation, salaireIndiceQuotidien, droitsCRPN, indemniteDepart, chomage, areMensuelle, trimestresA, salaireAnnuelMoyen, pensionBase, annuitesRequises, departA, age, plusMois, plusJours, finMois, premierSuivant, jours, derniereValeur };
+  const API = { BAREMES, EMPLOIS, CLASSES, scenario, alertes, regleBase, pensionCRPN, tauxValorisation, salaireIndiceQuotidien, droitsCRPN, indemniteDepart, chomage, areMensuelle, trimestresA, salaireAnnuelMoyen, pensionBase, annuitesRequises, prelevements, departA, age, plusMois, plusJours, finMois, premierSuivant, jours, derniereValeur };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.RET = API;
 })(typeof window !== "undefined" ? window : globalThis);

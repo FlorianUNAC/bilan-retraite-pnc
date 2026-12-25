@@ -15,6 +15,7 @@ Le délégué dépose les documents de l'adhérent, vérifie sa situation, chois
 | Relevé Info Retraite | Trimestres requis et enregistrés, points Agirc-Arrco et Ircantec |
 | Bulletins de paie Air France | Identité, emploi, classe, échelon, brut Sécurité sociale |
 | Attestation employeur | Salaires mensuels servant au chômage |
+| Calculateurs Excel de l'entretien | Cases remplies : pension nette, ARE, taux plein CRPN, cumuls CNAV, indemnité de départ |
 
 PDF d'origine de préférence ; captures et photos reconnues par Tesseract, à relire.
 
@@ -22,9 +23,10 @@ PDF d'origine de préférence ; captures et photos reconnues par Tesseract, à r
 
 - **Pension CRPN** : notice CRPN « Calcul des pensions » (art. R. 6527-34 et suivants du code des transports). 1,85 % par annuité jusqu'à 4 plafonds, 1,40 % au-delà ; 25 meilleures annuités, les suivantes selon le taux de valorisation ; pension minimale ; décote de 5 % par annuité manquante avant 60 ans.
 - **Majoration, bonification, mesures 2 et 3** : notice CRPN « Prestations 1 à 4 ».
-- **Indemnité de départ** : barème du 1er avril 2026 (NA 26.03).
-- **Chômage** : règles Unédic 2026 ; déduction de 50 % puis 75 % de la pension CRPN nette, hors majoration. Différé de 150 jours dès que l'indemnité dépasse 6 mois (règle du stage retraite), modifiable.
-- **Retraite de base** : âge légal et trimestres après la LFSS 2026 ; 4 trimestres au plus par année civile. Le salaire annuel moyen est une estimation, remplaçable par un montant connu.
+- **Indemnité de départ** : barème du 1er avril 2026 (NA 26.03) et tranches de l'estimateur Air France (le jour anniversaire reste dans la tranche précédente ; embauches depuis le 20/12/2022 à part).
+- **Net** : CSG selon le revenu fiscal de référence, CRDS, CASA, et 1 % maladie sur la pension CRPN et la majoration.
+- **Chômage** : règles Unédic 2026 ; déduction de 50 % puis 75 % de la pension CRPN nette, hors majoration, sur l'allocation brute ; puis 3 % de retraite complémentaire, CSG et CRDS au-delà de 61 € par jour. Différé de 150 jours dès que l'indemnité dépasse 6 mois (règle du stage retraite), modifiable.
+- **Retraite de base** : âge légal et trimestres après la LFSS 2026 ; 4 trimestres au plus par année civile. Salaire annuel moyen sur les meilleures années, plafonnées et revalorisées ; les cumuls bruts Sécurité sociale saisis remplacent l'estimation.
 
 Montants en euros d'aujourd'hui. Barèmes à revoir dans `BAREMES` : janvier (indice CRPN, plafonds, chômage), avril (indemnité de départ), à chaque loi de financement de la Sécurité sociale.
 

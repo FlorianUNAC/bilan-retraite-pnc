@@ -241,6 +241,18 @@
     return L.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   }
 
+  /* Conséquences du choix, en une phrase chacune */
+  function implications(d, r) {
+    const L = [], h = r.chomage, a = r.ageDepart.a;
+    if (h.ouvert) L.push(`Chômage : inscription le lendemain du départ, ${h.carence} jours de carence, puis ${a >= 57 ? "27" : "22,5"} mois d'indemnisation au plus.`);
+    else L.push(a < 55 ? "Départ avant 55 ans : aucun droit au chômage." : `Chômage : ${h.motif}`);
+    if (r.crpn.majoration) L.push(a < 55 ? "Majoration CRPN versée à partir de 55 ans, jusqu'à l'âge légal." : "Majoration CRPN versée dès l'ouverture de la pension, jusqu'à l'âge légal.");
+    if (a < 55) L.push("Indemnité de départ soumise à l'impôt sur le revenu."); else if (r.prime.montant) L.push(r.prime.imposable ? `Indemnité de départ : ${eur(r.prime.imposable)} soumis à l'impôt sur le revenu.` : "Indemnité de départ non soumise à l'impôt sur le revenu.");
+    const m = r.regle.trimestres - r.base.trim; L.push(m > 0 ? `Il manquera ${m} trimestres à l'Assurance retraite sur les ${r.regle.trimestres} requis.` : `Les ${r.regle.trimestres} trimestres requis par l'Assurance retraite seront réunis.`);
+    if (h.ouvert && (Number(d.pero) || Number(d.peroRente))) L.push("PERO : déblocage possible en capital à la fin des droits au chômage.");
+    return L;
+  }
+
   /* Démarches avec leurs échéances */
   function demarches(d, r, rdv) {
     const L = [], add = (s, t, x) => L.push({ date: s, titre: t, detail: x }), dep = r.depart, m = (s, n) => R.plusMois(s, n), a52 = R.plusMois(d.naissance, 624);
@@ -261,8 +273,8 @@
   /* Calculs détaillés : [titre, [[libellé, formule, résultat]]] */
   function calculs(d, r) {
     const B = R.BAREMES, G = [], c = r.crpn, p = c.calcul, P = r.prime, h = r.chomage, b = r.base, pmss = c.pmss;
-    const l = [];
-    if (c.source) {
+    const l = [], pr = r.prelevements;
+    if (c.source && p.sqm) {
       l.push(["Temps cotisé au départ", `${nj(c.TOavant)} jours au ${dl(c.fin)}${c.joursProjetes ? ` + ${nj(c.TO - c.TOavant)} jours jusqu'au départ` : ""}`, `${nj(c.TO)} jours`]);
       l.push(["Annuités pour les conditions", `(${nj(c.TO)} cotisés + ${nj(c.TG)} gratuits${c.europeen ? ` + ${c.europeen} européens` : ""}) ÷ 360`, n2(c.annuites)]);
       l.push(["Salaire quotidien moyen indicé", c.TO > 9000 ? "Moyenne des 25 meilleures annuités" : "Moyenne de toute la carrière", n2(p.sqm, 4)]);
@@ -270,26 +282,28 @@
       l.push(["Pension mensuelle", p.auTalon ? `Pension minimale : ${n2(B.crpn.talonJour, 5)} € × ${nj(c.TO)} jours` : `${n2(p.sqmMajore ?? p.sqm, 4)} × 1,85 % ÷ 12 × ${nj(c.TO)} jours × indice ${n2(B.crpn.ivsc, 4)}`, e2(c.avantDecote)]);
       l.push(["Décote", c.ref ? (c.tauxDecote ? `(${c.ref} − ${n2(c.annuites)}) annuités × 5 %` : `${n2(c.annuites)} annuités pour ${c.ref} requises`) : "Aucune à partir de 60 ans", c.tauxDecote ? `-${pc(c.tauxDecote)}` : "Aucune"]);
     }
-    l.push(["Pension retenue", c.forcee ? "Montant repris de la simulation CRPN" : `Brut, soit ${e2(c.pension * 0.899)} net après 10,1 % de prélèvements`, e2(c.pension)]);
+    l.push(["Pension retenue", c.forcee ? "Montant repris de la simulation CRPN" : `Brut, soit ${e2(c.pension * (1 - r.prelevements.crpn))} net après ${pc(r.prelevements.crpn)} de prélèvements`, e2(c.pension)]);
     l.push(["Majoration, jusqu'à l'âge légal", c.majPossible ? `0,8 % × ${nj(pmss)} € × ${n2(c.ann25)} annuités` : "Non ouverte : décote ou moins de 20 annuités", c.majoration ? e2(c.majoration) : "-"]);
     if (c.bonification) l.push(["Bonification, 3 enfants et plus", `0,12 % × ${nj(pmss)} € × ${n2(c.ann25)} annuités`, e2(c.bonification)]);
     G.push(["CRPN", l]);
-    if (P.montant) G.push(["Indemnité de départ", [
-      P.type === "avant60" ? ["Nombre de mois", `(12 + ${n2(P.anc56)} ans × 4/27)${P.abattement ? ` × ${pc(1 - P.abattement)}` : ""}`, `${n2(P.mois)} mois`] : ["Nombre de mois", `2 + ${n2(P.anc)} ans × 7/30, 9 mois au plus`, `${n2(P.mois)} mois`],
-      ["Valeur du mois", P.type === "avant60" ? (Number(d.valeurMois) ? "Montant saisi" : `${R.EMPLOIS[d.emploi]}, ${(R.CLASSES[d.classe] || "").toLowerCase()}, échelon ${d.echelon} : barème du 1er avril 2026`) : "Salaire mensuel moyen des 12 derniers mois", e2(P.valeurMois)],
+    if (c.source) l.splice(c.source && p.sqm ? 2 : 0, 0, ["Taux plein à 30 annuités", c.date30 ? `10 800 jours à valider, ${nj(c.joursActuels)} validés au ${dl(c.fin)}` : "10 800 jours validés", c.date30 ? dl(c.date30) : "Atteint"]);
+    if (P.montant && P.type === "saisie") G.push(["Indemnité de départ", [["Montant", "Montant saisi", e2(P.montant)], ["Impôt sur le revenu", P.exoneree ? `Exonération jusqu'à ${eur(P.exoneree)} dans cette situation` : "Départ avant 55 ans", P.imposable ? `${eur(P.imposable)} imposables` : "Non imposable"]]]);
+    else if (P.montant) G.push(["Indemnité de départ", [
+      P.type === "avant60" ? ["Nombre de mois", `(${n2(Math.min(12, P.anc56))} + ${n2(P.anc56)} ans × 4/27)${P.abattement ? ` × ${pc(1 - P.abattement)}` : ""}`, `${n2(P.mois)} mois`] : ["Nombre de mois", P.type === "apres60" ? `2 + ${n2(P.anc)} ans × 7/30, 9 mois au plus` : `${n2(P.anc)} ans × 7/30, 7 mois au plus (embauche depuis le 20/12/2022)`, `${n2(P.mois)} mois`],
+      ["Valeur du mois", P.type === "avant60" ? (Number(d.valeurMois) ? "Montant saisi" : `${R.EMPLOIS[d.emploi]}, ${(R.CLASSES[d.classe] || "").toLowerCase()}, échelon ${d.echelon} : barème du 1er avril 2026`) : Number(d.valeurMoisReel) ? "Salaire moyen mensuel temps plein, attestation Air France" : "Salaire mensuel moyen des 12 derniers mois", e2(P.valeurMois)],
       ["Indemnité brute", `${n2(P.mois)} × ${e2(P.valeurMois)}`, e2(P.montant)],
       ["Impôt sur le revenu", `Exonération jusqu'à ${eur(P.exoneree)} dans cette situation`, P.imposable ? `${eur(P.imposable)} imposables` : "Non imposable"]]]);
     if (h.ouvert) {
       const q = [["Salaire journalier de référence", `${e2(d.brut36)} × 36 mois ÷ 1 095 jours`, e2(h.sjr)], ["Allocation journalière brute", "57 % du salaire journalier de référence, ou 40,4 % + 13,18 € si plus favorable", e2(h.jour)],
         ["Carence", `${h.specifique} jours de différé${h.cp ? ` + ${h.cp} jours de congés payés` : ""} + ${h.attente} jours d'attente`, `${h.carence} jours`], ["Durée maximale", r.ageDepart.a >= 57 ? "Départ à 57 ans ou plus" : "Départ à 55 ou 56 ans", `${h.duree} jours`]];
-      r.phases.filter(x => x.are).forEach(x => q.push([x.are.taux === 0.75 ? "Allocation à partir de 60 ans" : "Allocation avant 60 ans", x.are.auPlancher ? "Allocation minimale : 32,13 € × 30 jours" : `${e2(h.mensuelBrut)} − ${pc(x.are.taux)} de la pension CRPN nette, hors majoration`, `${e2(x.are.net)} net`]));
+      r.phases.filter(x => x.are).forEach(x => q.push([x.are.taux === 0.75 ? "Allocation à partir de 60 ans" : "Allocation avant 60 ans", x.are.auPlancher ? "Allocation minimale : 32,13 € × 30 jours" : `${e2(h.mensuelBrut)} − ${pc(x.are.taux)} de la pension CRPN nette, hors majoration`, `${e2(x.are.brut)} brut`], ["Retenues", `Retraite complémentaire ${e2(x.are.retraite)}, CSG ${e2(x.are.csg)}, CRDS ${e2(x.are.crds)}`, `${e2(x.are.net)} net`]));
       G.push(["Chômage", q]);
     }
     G.push(["Retraite de base", [
       ["Trimestres", `${(d.cnav && d.cnav.trimestres) || 0} enregistrés${d.trimEnfants ? ` + ${d.trimEnfants} enfants` : ""}${d.trimMilitaires ? ` + ${d.trimMilitaires} militaires` : ""} + ${b.detailTrim.travail} activité + ${b.detailTrim.chomage} chômage`, `${b.trim} sur ${r.regle.trimestres}`],
-      ["Salaire annuel moyen", r.sam.source === "saisi" ? "Montant saisi" : `${r.sam.annees} meilleures années, plafonnées et revalorisées (estimation)`, eur(r.sam.sam)],
+      ["Salaire annuel moyen", r.sam.source === "saisi" ? "Montant saisi" : `${r.sam.annees} meilleures années, plafonnées et revalorisées${r.sam.connus ? ` · ${r.sam.connus} cumuls relevés` : " (estimation)"}`, eur(r.sam.sam)],
       ["Taux", b.manque ? `50 % − ${b.manque} trimestres × 0,625` : "Taux plein", pc(b.taux, 3)],
-      ["Retraite de base", b.forcee ? "Montant saisi" : `${eur(r.sam.sam)} × ${pc(b.taux, 3)} × ${Math.min(b.trim, r.regle.trimestres)}/${r.regle.trimestres}${d.enfants >= 3 ? " + 10 %" : ""} ÷ 12`, `${e2(b.mensuel)} brut`]].concat(b.manque ? [["En attendant 67 ans", "Taux plein automatique", `${e2(r.base67.mensuel)} brut`]] : [])]);
+      ["Retraite de base", b.forcee ? "Montant saisi" : `${eur(r.sam.sam)} × ${pc(b.taux, 3)} × ${Math.min(b.trim, r.regle.trimestres)}/${r.regle.trimestres}${d.enfants >= 3 ? " + 10 %" : ""} ÷ 12`, `${e2(b.mensuel)} brut`], ["Net avant impôt", `Prélèvements sociaux de ${pc(pr.cnav)}`, e2(b.net)]].concat(b.manque ? [["En attendant 67 ans", "Taux plein automatique", `${e2(r.base67.mensuel)} brut`]] : [])]);
     return G;
   }
 
@@ -313,13 +327,16 @@
     titre(doc, "frise", 14, 13.5, 17, BLANC); c.police(10); c.coul(BLANC); c.T(`${nomComplet(id) ? `${nomComplet(id)} · ` : ""}départ le ${dl(r.depart)}, à ${F.ageT(r.ageDepart)}`, 14, 21); doc.addImage(logo, "PNG", 268, 4, 17, 18.7);
     F.pdf(doc, r, R, { x: 14, y: 35, w: 269, h: 154, fond: "#EBEBEB" }, c.P);
 
+    // Montants bruts et nets, une ligne par revenu : les deux tableaux et les conséquences tiennent sur une page
+    doc.addPage("a4", "landscape"); doc.setFillColor(...FOND); doc.rect(0, 0, 297, 210, "F");
+    const imp = implications(d, r), H = Math.min(7.6, (131 - imp.length * 5) / 2 / (F.lignesDe(r).length + 1)); let yf = 7;
+    const bandeL = t => { doc.setFillColor(...FR); doc.rect(0, yf, 297, 8, "F"); c.police(11, true); c.coul(BLANC); c.T(t, 14, yf + 5.6); yf += 11; };
+    bandeL("Montants bruts par mois"); yf = F.pdf(doc, r, R, { x: 14, y: yf, w: 269, H }, c.P, "brut") + 5;
+    bandeL("Montants nets par mois, avant impôt"); yf = F.pdf(doc, r, R, { x: 14, y: yf, w: 269, H }, c.P, "net") + 6;
+    c.police(9.3); imp.forEach(t => { doc.setFillColor(...FR); doc.circle(15.2, yf - 1.1, 0.9, "F"); c.coul(ENCRE); c.T(t, 18.5, yf); yf += 5; });
+    const paysages = doc.getNumberOfPages();
+
     doc.addPage("a4", "portrait"); c.fond(); c.entete(); c.y = 22;
-    c.bandeau("revenus", "Montants nets mensuels");
-    const cles = Object.keys(F.SOURCES).filter(k => r.phases.some(p => p.elements.some(e => e.cle === k)));
-    const court = { crpn: "CRPN", bonif: "Enfants", maj: "Majoration", m2: "Mesure 2", m3: "Mesure 3", are: "Chômage", base: "Base", autres: "Autres" }, serre = cles.length > 4;
-    c.tableau({ head: [["Période", ...(serre ? ["À partir du"] : ["Du", "Au"]), ...cles.map(k => court[k]), "Total net"]], body: r.phases.map(p => [c.P(`${p.nom}\n${F.ageT(p.age)}`), dl(p.debut), ...(serre ? [] : [p.fin ? dl(R.plusJours(p.fin, -1)) : "à vie"]), ...cles.map(k => { const e = p.elements.find(x => x.cle === k); return e ? eur(e.net) : "-"; }), eur(p.net)]),
-      styles: { font: "VPT1", fontSize: 8, textColor: ENCRE, cellPadding: { top: 2, bottom: 2, left: 1.8, right: 1.8 }, valign: "middle", overflow: "linebreak" }, columnStyles: { 0: { fontStyle: "bold", cellWidth: 33 }, 1: { cellWidth: 19 }, ...(serre ? {} : { 2: { cellWidth: 19 } }), [(serre ? 2 : 3) + cles.length]: { fontStyle: "bold", textColor: FR, cellWidth: 20 } } });
-    c.paragraphe("Net après prélèvements sociaux, avant impôt sur le revenu : 10,1 % sur la pension CRPN, 9,1 % sur la retraite de base, 10 % environ sur l'allocation chômage.", 8.5, false, GRIS);
     if (Number(d.pero) || Number(d.peroRente)) c.message(`PERO : ${[Number(d.pero) ? `${eur(d.pero)} de capital` : "", Number(d.peroRente) ? `rente estimée à ${eur(d.peroRente)} par an` : ""].filter(Boolean).join(", ")}`, r.chomage.ouvert ? `Déblocage possible en capital à la fin de vos droits au chômage, vers le ${dl(r.chomage.fin)}. Non compté dans les revenus mensuels.` : "Non compté dans les revenus mensuels.");
     if (comparaisons.length > 1) {
       c.bandeau("comparer", "", 60);
@@ -331,7 +348,8 @@
         columnStyles: { 0: { fontStyle: "bold", cellWidth: 48 } }, didParseCell: q => { if (q.section === "body" && (q.row.index === 9 || q.row.index === 5)) { q.cell.styles.fontStyle = "bold"; q.cell.styles.textColor = FR; } if (q.column.index && comparaisons[q.column.index - 1].depart === r.depart) q.cell.styles.fillColor = FR_PALE; } });
     }
 
-    c.page(); c.bandeau("calculs");
+    c.bandeau("calculs", "", 70);
+    c.paragraphe(`Net après prélèvements sociaux, avant impôt sur le revenu : ${pc(r.prelevements.crpn)} sur la pension CRPN et la majoration, ${pc(r.prelevements.cnav)} sur la bonification et la retraite de base (CSG à ${pc(r.prelevements.csg)}).`, 8.5, false, GRIS);
     c.paragraphe("Chaque ligne reprend la formule et vos chiffres : vous pouvez refaire le calcul si votre situation change.", 9.5, false, GRIS);
     calculs(d, r).forEach(([t, ls]) => {
       c.place(9 + ls.length * 7);
@@ -346,9 +364,9 @@
     c.questions("CRPN : crpn.fr · Assurance retraite : lassuranceretraite.fr · France Travail : francetravail.fr · Relevé tous régimes : info-retraite.fr");
     // Pieds de page (la frise est en paysage)
     const n = doc.getNumberOfPages();
-    for (let i = 1; i <= n; i++) { doc.setPage(i); const W = doc.internal.pageSize.getWidth(), Ht = doc.internal.pageSize.getHeight(), x = i === 2 ? 14 : M; c.police(7.5); c.coul(GRIS); c.T(`Entretien du ${dl(rdv)}${opts.exemple ? " · Exemple fictif" : ""}`, x, Ht - 7); c.T(`${i} / ${n}`, W - x, Ht - 7, { align: "right" }); }
+    for (let i = 1; i <= n; i++) { doc.setPage(i); const W = doc.internal.pageSize.getWidth(), Ht = doc.internal.pageSize.getHeight(), x = i > 1 && i <= paysages ? 14 : M; c.police(7.5); c.coul(GRIS); c.T(`Entretien du ${dl(rdv)}${opts.exemple ? " · Exemple fictif" : ""}`, x, Ht - 7); c.T(`${i} / ${n}`, W - x, Ht - 7, { align: "right" }); }
     doc.setProperties({ title: "Bilan individualisé retraite", author: "UNAC Section Air France" });
     return { doc, nom: nomFichier(["UNAC", "Bilan-retraite", id.nom, id.prenom, rdv]) };
   }
-  root.Rapport = { generer, datesCles, demarches, calculs, e2, n2, pc, dl };
+  root.Rapport = { generer, implications, datesCles, demarches, calculs, e2, n2, pc, dl };
 })(window);
