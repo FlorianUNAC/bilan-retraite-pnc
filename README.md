@@ -2,7 +2,7 @@
 
 Outil interne des délégués UNAC pour les entretiens « Bilan individualisé retraite » des PNC Air France : **florianunac.github.io/bilan-retraite-pnc/**
 
-Le délégué dépose les documents de l'adhérent, vérifie sa situation, choisit une date de départ et lui remet un PDF : dates clés, frise des revenus, comparaison des âges de départ, calculs détaillés et démarches datées.
+Le délégué dépose les documents de l'adhérent, vérifie sa situation, reçoit une date de départ proposée et trois simulations à comparer, puis remet un PDF : dates clés, comparaison des dates, frise des revenus, calculs détaillés et démarches datées.
 
 **Confidentialité.** Tout se passe dans le navigateur : aucun serveur, aucun envoi. Le numéro de sécurité sociale n'est pas relevé. La saisie reste dans l'onglet ouvert ; « Enregistrer le dossier » crée un fichier sur l'appareil. Ne jamais déposer de document ni de dossier d'adhérent dans ce dépôt public.
 
@@ -24,6 +24,7 @@ PDF d'origine de préférence ; captures et photos reconnues par Tesseract, à r
 - **Pension CRPN** : notice CRPN « Calcul des pensions » (art. R. 6527-34 et suivants du code des transports). 1,85 % par annuité jusqu'à 4 plafonds, 1,40 % au-delà ; 25 meilleures annuités, les suivantes selon le taux de valorisation ; pension minimale ; décote de 5 % par annuité manquante avant 60 ans.
 - **Majoration, bonification, mesures 2 et 3** : notice CRPN « Prestations 1 à 4 ».
 - **Indemnité de départ** : barème du 1er avril 2026 (NA 26.03) et tranches de l'estimateur Air France (le jour anniversaire reste dans la tranche précédente ; embauches depuis le 20/12/2022 à part).
+- **Meilleure date** : toutes les fins de mois de 55 à 65 ans sont calculées, à partir de 5 mois après l'entretien. Repère : total net jusqu'à 85 ans (80 ou 90 au choix), hors salaires ou salaires compris (net estimé à 78 % du brut), en euros constants. À moins de 0,5 % d'écart, la date la plus proche l'emporte. Trois simulations : au plus tôt, la meilleure avant 60 ans, la meilleure à partir de 60 ans ; chaque mois reste modifiable.
 - **Net** : CSG selon le revenu fiscal de référence, CRDS, CASA, et 1 % maladie sur la pension CRPN et la majoration.
 - **Chômage** : règles Unédic 2026 ; déduction de 50 % puis 75 % de la pension CRPN nette, hors majoration, sur l'allocation brute ; puis 3 % de retraite complémentaire, CSG et CRDS au-delà de 61 € par jour. Différé de 150 jours dès que l'indemnité dépasse 6 mois (règle du stage retraite), modifiable.
 - **Retraite de base** : âge légal et trimestres après la LFSS 2026 ; 4 trimestres au plus par année civile. Salaire annuel moyen sur les meilleures années, plafonnées et revalorisées ; les cumuls bruts Sécurité sociale saisis remplacent l'estimation.

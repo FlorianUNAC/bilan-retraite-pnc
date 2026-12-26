@@ -376,6 +376,59 @@
     return L;
   }
 
-  const API = { BAREMES, EMPLOIS, CLASSES, scenario, alertes, regleBase, pensionCRPN, tauxValorisation, salaireIndiceQuotidien, droitsCRPN, indemniteDepart, chomage, areMensuelle, trimestresA, salaireAnnuelMoyen, pensionBase, annuitesRequises, prelevements, departA, age, plusMois, plusJours, finMois, premierSuivant, jours, derniereValeur };
+  /* ---------- Meilleure date et simulations ----------
+   * Chaque fin de mois possible, de 55 à 65 ans, est calculée. Repère : tout ce que le départ rapporte jusqu'à un âge donné
+   * (indemnité, chômage, CRPN, retraite de base), hors salaires ou avec. À moins de 0,5 % d'écart, la date la plus proche l'emporte. */
+  const NET_SALAIRE = 0.78, EQUIVALENT = 0.995;
+  function cumul(d, r, debut, horizon) {
+    let droits = r.prime.montant || 0; const lim = plusMois(d.naissance, horizon * 12);
+    for (const p of r.phases) { const f = p.fin && p.fin < lim ? p.fin : lim; if (p.debut < lim) droits += p.net * jours(p.debut, f) / 30.4375; }
+    const salaires = Math.max(0, jours(debut, r.depart)) / 30.4375 * (Number(d.salaireAnnuel) || 0) / 12 * NET_SALAIRE;
+    return { droits, salaires, total: droits + salaires };
+  }
+  const eu = x => `${Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0")}\u00a0€`, fr1 = x => (Math.round(x * 10) / 10).toString().replace(".", ","), jma = s => s.split("-").reverse().join("/");
+  const moisSuivant = s => finMois(plusJours(s, 1)), moisAvant = s => plusJours(`${s.slice(0, 7)}-01`, -1);
+  /* Ce qui distingue une date : comparaison avec le mois d'avant et le mois d'après */
+  function raisons(d, r, B = BAREMES) {
+    const pour = [], contre = [], x = r.depart, av = scenario(d, moisAvant(x), B), ap = scenario(d, moisSuivant(x), B), a = r.ageDepart, h = r.chomage, ref = annuitesRequises(d.naissance, 55, B), P = r.prime;
+    const premier = age(d.naissance, moisAvant(x)).a < 55, apres60 = P.type === "apres60" || (P.type === "saisie" && a.a >= 60);
+    if (premier) pour.push("Limite d'âge de 55 ans du code des transports : premier départ ouvrant droit à l'indemnité et au chômage.");
+    if (P.type === "avant60" && ap.prime.montant < P.montant - 500) pour.push(`Dernier mois avant la baisse de l'indemnité : ${eu(P.montant)}, contre ${eu(ap.prime.montant)} le mois suivant.`);
+    if (r.crpn.majPossible && !av.crpn.majPossible && !premier) pour.push(a.a >= 60 ? "Pension CRPN sans décote à partir de 60 ans, majoration ouverte." : `${ref} annuités CRPN atteintes : plus de décote, majoration ouverte.`);
+    else if (r.crpn.majPossible) pour.push(`Pension CRPN sans décote${a.a >= 60 && r.crpn.annuites < ref ? " : l'âge de 60 ans suffit" : ""}${r.effet < r.regle.date ? ", majoration ouverte" : ""}.`);
+    if (h.ouvert && h.duree === B.are.jours57 && av.chomage.ouvert && av.chomage.duree === B.are.jours55) pour.push("Chômage de 27 mois à partir de 57 ans, au lieu de 22,5 mois.");
+    if (r.m2.ouverte) pour.push(`Mesure 2 accessible${av.m2.ouverte || premier ? "" : " à partir de cette date"} : ${eu(r.m2.supplement)} brut de plus par mois, du ${jma(r.m2.debut)} au ${jma(r.m2.fin)}.`);
+    if (r.m3.ouverte) pour.push(`Mesure 3 accessible, réservée aux départs à partir de 60 ans : ${eu(r.m3.montant)} brut par mois après le chômage.`);
+    if (!r.base.manque && r.base.trim < r.regle.trimestres) pour.push(`Retraite de base sans décote, demandée le ${jma(r.dateBase)}.`);
+    else if (!r.base.manque) pour.push(av.base.manque && !premier ? `Les ${r.regle.trimestres} trimestres sont réunis : plus de décote sur la retraite de base.` : "Retraite de base sans décote.");
+    if (apres60) {
+      let y = `${x.slice(0, 7)}-01`; const lim = plusMois(d.naissance, 720); y = moisAvant(`${lim.slice(0, 7)}-01`); const m = indemniteDepart(d, y, B);
+      if (m.montant > P.montant + 500 && P.type !== "saisie") contre.push(`Indemnité calculée autrement à partir de 60 ans : ${eu(P.montant)}, contre ${eu(m.montant)} juste avant.`);
+    }
+    if (r.crpn.tauxDecote) contre.push(`Décote CRPN de ${fr1(r.crpn.tauxDecote * 100)} % à vie et pas de majoration${r.crpn.date30 && r.crpn.date30 > x && ref === 30 ? ` : 30 annuités le ${jma(r.crpn.date30)}` : ""}.`);
+    if (r.crpn.reportee) contre.push(`Pension CRPN versée seulement à partir du ${jma(r.crpn.effet)}.`);
+    if (h.ouvert) { if (h.ecourte) contre.push(`Chômage écourté : il s'arrête le ${jma(h.fin)}, au taux plein.`); else if (h.duree === B.are.jours55) contre.push("Chômage limité à 22,5 mois : 27 mois à partir de 57 ans."); if (a.a >= 60) contre.push("Chômage réduit de 75 % de la pension CRPN nette dès le début, au lieu de 50 % avant 60 ans."); }
+    else contre.push(h.motif);
+    if (r.base.manque) contre.push(`Il manque ${r.regle.trimestres - r.base.trim} trimestres : retraite de base réduite, sauf attente du taux plein.`);
+    if (P.imposable > 0) contre.push(`${eu(P.imposable)} d'indemnité soumis à l'impôt.`); else if (P.montant) pour.push("Indemnité non soumise à l'impôt sur le revenu.");
+    return { pour, contre };
+  }
+  function optimiser(d, o = {}, B = BAREMES) {
+    const horizon = Number(o.horizon) || 85, critere = o.critere === "total" ? "total" : "droits", c = { ...d, pensionForcee: "", baseForcee: "", primeForcee: "", depart: "" };
+    const tot = max(finMois(plusMois(o.debut || d.rdv, 5)), departA(d.naissance, 55)), fin = departA(d.naissance, 65);
+    if (tot > fin) return { motif: "Le départ a lieu au plus tard à 65 ans : il n'y a plus de date à comparer." };
+    const points = []; for (let x = tot; x <= fin; x = moisSuivant(x)) { const r = scenario(c, x, B); if (!r.crpn.source || !r.crpn.calcul.sqm) return { motif: "Déposez le relevé de carrière ou la notification CRPN : sans les salaires de carrière, la pension ne peut pas être calculée à chaque date." }; points.push({ depart: x, age: r.ageDepart, avant60: r.prime.type !== "apres60", ...cumul(c, r, tot, horizon) }); }
+    const meilleure = L => { const m = Math.max(...L.map(p => p[critere])); return L.find(p => p[critere] >= m * EQUIVALENT); }; // points dans l'ordre des dates
+    const tard = (p, n) => points.filter(q => q.depart >= finMois(plusMois(p.depart, n))), p1 = points[0], retenus = [{ nom: "Au plus tôt", p: p1 }], G = points.filter(p => p.avant60), S = points.filter(p => !p.avant60);
+    const ajoute = (nom, L) => { const l = L.filter(q => !retenus.some(z => z.p === q)); if (l.length) retenus.push({ nom, p: meilleure(l) }); };
+    if (G.length > 1) { const b = meilleure(G); if (b !== p1) retenus.push({ nom: "Avant 60 ans", p: b }); else ajoute("Avant 60 ans", tard(p1, 12).filter(p => p.avant60)); }
+    if (S.length) { if (retenus.length > 1 || S[0] !== p1) ajoute("À partir de 60 ans", S); else { const b = meilleure(S); ajoute("À partir de 60 ans", b === p1 ? tard(p1, 12) : S); } }
+    while (retenus.length < 3) { const n = retenus.length; ajoute("Plus tard", tard(retenus[n - 1].p, 12)); if (retenus.length === n) break; }
+    const propose = meilleure([...retenus].sort((a, b) => (a.p.depart < b.p.depart ? -1 : 1)).map(z => z.p)).depart;
+    const sims = retenus.map((z, i) => { const m = (o.dates || [])[i], x = m && m >= departA(d.naissance, 50) && m <= fin ? m : z.p.depart, r = scenario(d, x, B); return { nom: x === z.p.depart ? z.nom : "Date choisie", depart: x, auto: x === z.p.depart, propose: x === propose, r, ...cumul(d, r, tot, horizon), ...raisons(d, r, B) }; });
+    return { points, sims, propose, horizon, critere, debut: tot };
+  }
+
+  const API = { optimiser, raisons, cumul, NET_SALAIRE, BAREMES, EMPLOIS, CLASSES, scenario, alertes, regleBase, pensionCRPN, tauxValorisation, salaireIndiceQuotidien, droitsCRPN, indemniteDepart, chomage, areMensuelle, trimestresA, salaireAnnuelMoyen, pensionBase, annuitesRequises, prelevements, departA, age, plusMois, plusJours, finMois, premierSuivant, jours, derniereValeur };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.RET = API;
 })(typeof window !== "undefined" ? window : globalThis);

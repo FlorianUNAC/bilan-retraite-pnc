@@ -79,12 +79,29 @@
     return yy + H;
   }
 
+  /* Simulations l'une sous l'autre, sur la même échelle de temps. Chaque bloc : revenu net mensuel de la période */
+  const FONDS = { Carence: ["#CFC8CB", "#3A383C"], "Chômage": ["#7D777A", "#FFFFFF"], "Chômage après 60 ans": ["#7D777A", "#FFFFFF"], "Mesure 2": ["#E2A5BC", "#4F1530"], "Mesure 3": ["#E2A5BC", "#4F1530"], Retraite: ["#4F1530", "#FFFFFF"] };
+  const hauteurComparer = n => n * 13 + 15;
+  function dessinerComparer(g, sims, o, R, naiss) {
+    const { x, y, w } = o, lab = 36, x0 = x + lab, W = w - lab, t0 = sims.map(s => s.r.depart).sort()[0], fin = R.plusMois(sims.map(s => s.r.dateBase).sort().pop(), 18), deb = R.plusMois(t0, -6), tot = R.jours(deb, fin), px = s => x0 + W * Math.max(0, Math.min(1, R.jours(deb, s) / tot));
+    sims.forEach((s, i) => {
+      const yy = y + i * 13, bloc = (a, b, fond, coul, nom, montant) => { const xa = px(a), l = px(b) - xa - 0.6; if (l <= 0.3) return; g.rect(xa, yy, l, 11, fond, Math.min(1.4, l / 3)); const tN = 6.4; if (nom && g.largeur(nom, tN) < l - 1.5) { g.texte(nom, xa + l / 2, yy + 4.4, tN, { coul, align: "center" }); if (montant) g.texte(montant, xa + l / 2, yy + 9, 8.6, { gras: true, coul, align: "center" }); } else if (montant) { const k = [8, 7, 6, 5.4].find(k => g.largeur(montant, k, true) < l - 0.6); if (k) g.texte(montant, xa + l / 2, yy + 7, k, { gras: true, coul, align: "center" }); } };
+      g.texte(ageT(s.r.ageDepart), x, yy + 5, 9.2, { gras: true, coul: s.propose ? C.fr : C.encre }); g.texte(dateC(s.r.depart), x, yy + 9.4, 7, { coul: C.gris });
+      bloc(deb, R.plusJours(s.r.depart, 1), "#F6F4F5", C.gris, "En activité");
+      s.r.phases.forEach(p => { const f = FONDS[p.nom] || [C.fr, C.blanc]; bloc(p.debut, p.fin || fin, f[0], f[1], p.nom, eur(p.net)); });
+    });
+    const ya = y + sims.length * 13 + 1; g.ligne(x0, ya, x0 + W, ya, C.fr, 0.6);
+    for (let a = 50; a < 71; a++) { const s = R.plusMois(naiss, a * 12); if (s < deb || s > fin) continue; g.rond(px(s), ya, 1.1, C.blanc, C.fr); if (px(s) < x0 + W - 3) g.texte(`${a} ans`, px(s), ya + 5.4, 7.4, { gras: true, coul: C.fr, align: "center" }); }
+    g.texte("Revenus nets par mois, avant impôt. L'indemnité de départ s'ajoute, en une fois.", x0, ya + 9.6, 7, { coul: C.gris });
+    return ya + 9.6;
+  }
+
   const PT = 0.352778;
   const xml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   let cv = null; const mesure = (t, taille, gras) => { cv = cv || document.createElement("canvas").getContext("2d"); cv.font = `${gras ? 700 : 400} 100px T1, T1c, Inter, sans-serif`; return cv.measureText(t).width / 100 * taille * PT; };
   const coupeur = larg => (t, taille, gras, max) => { const out = []; let c = ""; for (const m of String(t).split(" ")) { const e = c ? `${c} ${m}` : m; if (c && larg(e, taille, gras) > max) { out.push(c); c = m; } else c = e; } out.push(c); return out; };
   function svg(r, R, mode) {
-    const w = 268, h = mode ? hauteurLignes(r) + 2 : 131;
+    const lib = typeof mode === "function", w = 268, h = lib ? r.h : mode ? hauteurLignes(r) + 2 : 131;
     const s = [], g = {
       rect: (x, y, w, h, f, r) => s.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(r || 0).toFixed(2)}" fill="${f}"/>`),
       ligne: (a, b, c, d, k, e) => s.push(`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${k}" stroke-width="${e}" stroke-linecap="round"/>`),
@@ -93,8 +110,8 @@
       texte: (t, x, y, k, o = {}) => s.push(`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${(k * PT).toFixed(3)}" font-weight="${o.gras ? 700 : 400}" fill="${o.coul || C.encre}" text-anchor="${o.align === "center" ? "middle" : o.align === "right" ? "end" : "start"}">${xml(t)}</text>`),
       largeur: mesure, couper: coupeur(mesure)
     };
-    if (mode) dessinerLignes(g, r, { x: 1, y: 1, w: w - 2 }, R, mode); else dessiner(g, r, { x: 1, y: 1, w: w - 2, h: h - 2, fond: "#EBEBEB" }, R);
-    return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Frise des revenus après le départ" xmlns="http://www.w3.org/2000/svg">${s.join("")}</svg>`;
+    if (lib) mode(g, w); else if (mode) dessinerLignes(g, r, { x: 1, y: 1, w: w - 2 }, R, mode); else dessiner(g, r, { x: 1, y: 1, w: w - 2, h: h - 2, fond: "#EBEBEB" }, R);
+    return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${lib ? r.titre : "Frise des revenus après le départ"}" xmlns="http://www.w3.org/2000/svg">${s.join("")}</svg>`;
   }
   function pdf(doc, r, R, boite, P, mode) {
     const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
@@ -108,7 +125,19 @@
       texte: (t, x, y, k, o = {}) => { police(k, o.gras); doc.setTextColor(...rgb(o.coul || C.encre)); doc.text(P(t), x, y, { align: o.align || "left" }); },
       largeur: larg, couper: coupeur(larg)
     };
-    return mode ? dessinerLignes(g, r, boite, R, mode) : dessiner(g, r, boite, R);
+    return typeof mode === "function" ? mode(g) : mode ? dessinerLignes(g, r, boite, R, mode) : dessiner(g, r, boite, R);
   }
-  root.Frise = { svg, pdf, hauteurLignes, lignesDe, SOURCES, eur, dateC, ageT, duree };
+  const svgComparer = (sims, R, naiss) => svg({ h: hauteurComparer(sims.length) - 2, titre: "Simulations comparées" }, R, (g, w) => dessinerComparer(g, sims, { x: 1, y: 1, w: w - 2 }, R, naiss));
+  const pdfComparer = (doc, sims, R, boite, P, naiss) => pdf(doc, null, R, boite, P, g => dessinerComparer(g, sims, boite, R, naiss));
+  /* Courbe : ce que rapporte chaque date de départ possible, et les simulations retenues */
+  function svgCourbe(op, sel) {
+    const P = op.points, k = op.critere, v = P.map(p => p[k]), hi = Math.max(...v), lo = Math.min(...v), e = (hi - lo) || 1, a = lo - e * 0.12;
+    return svg({ h: 58, titre: "Montant total selon la date de départ" }, null, (g, w) => {
+      const x = i => 8 + (w - 16) * (P.length > 1 ? i / (P.length - 1) : 0.5), y = q => 44 - 30 * (q - a) / (hi - a), S = op.sims.filter(s => P.some(p => p.depart === s.depart));
+      P.forEach((p, i) => { const l = Math.max(0.6, (w - 16) / P.length - 0.4), s = S.find(z => z.depart === p.depart); g.rect(x(i) - l / 2, y(p[k]), l, 44 - y(p[k]), s ? (s.propose ? C.fr : C.prune) : "#DDBFCB", 0.4); if (!p.age.m) g.texte(`${p.age.a} ans`, x(i), 49, 7.4, { gras: true, coul: C.encre, align: "center" }); });
+      const poses = []; [...S].sort((m, n) => (n.propose ? 1 : 0) - (m.propose ? 1 : 0)).forEach(s => { const i = P.findIndex(p => p.depart === s.depart), t = eur(P[i][k]), l = g.largeur(t, 9, true) / 2 + 1, cx = Math.max(l, Math.min(w - l, x(i))); let yy = Math.min(...P.filter((p, j) => Math.abs(x(j) - cx) < l + 1).map(p => y(p[k]))) - 1.8; while (poses.some(q => Math.abs(q[0] - cx) < q[1] + l && Math.abs(q[2] - yy) < 4)) yy -= 4; poses.push([cx, l, yy]); g.texte(t, cx, yy, 9, { gras: true, coul: s.propose ? C.fr : C.prune, align: "center" }); });
+      g.texte(`Âge au départ. ${k === "total" ? "Salaires, indemnité" : "Indemnité"}, chômage et pensions, nets, jusqu'à ${op.horizon} ans. L'échelle ne part pas de zéro.`, 1, 56, 7, { coul: C.gris });
+    });
+  }
+  root.Frise = { svgComparer, pdfComparer, svgCourbe, hauteurComparer, svg, pdf, hauteurLignes, lignesDe, SOURCES, eur, dateC, ageT, duree };
 })(window);
