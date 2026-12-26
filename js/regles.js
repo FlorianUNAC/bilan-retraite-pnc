@@ -424,8 +424,9 @@
     if (G.length > 1) { const b = meilleure(G); if (b !== p1) retenus.push({ nom: "Avant 60 ans", p: b }); else ajoute("Avant 60 ans", tard(p1, 12).filter(p => p.avant60)); }
     if (S.length) { if (retenus.length > 1 || S[0] !== p1) ajoute("À partir de 60 ans", S); else { const b = meilleure(S); ajoute("À partir de 60 ans", b === p1 ? tard(p1, 12) : S); } }
     while (retenus.length < 3) { const n = retenus.length; ajoute("Plus tard", tard(retenus[n - 1].p, 12)); if (retenus.length === n) break; }
-    const propose = meilleure([...retenus].sort((a, b) => (a.p.depart < b.p.depart ? -1 : 1)).map(z => z.p)).depart;
-    const sims = retenus.map((z, i) => { const m = (o.dates || [])[i], x = m && m >= departA(d.naissance, 50) && m <= fin ? m : z.p.depart, r = scenario(d, x, B); return { nom: x === z.p.depart ? z.nom : "Date choisie", depart: x, auto: x === z.p.depart, propose: x === propose, r, ...cumul(d, r, tot, horizon), ...raisons(d, r, B) }; });
+    const propose = retenus.reduce((a, b) => (b.p[critere] > a.p[critere] ? b : a)).p.depart;
+    const sims = retenus.map((z, i) => { const m = (o.dates || [])[i], x = m && m >= departA(d.naissance, 50) && m <= fin ? m : z.p.depart, r = scenario(d, x, B); return { nom: x === z.p.depart ? z.nom : "Date choisie", depart: x, auto: x === z.p.depart, r, ...cumul(d, r, tot, horizon), ...raisons(d, r, B) }; });
+    const haut = Math.max(...sims.map(s => s[critere])); let vu = false; sims.forEach(s => { s.propose = !vu && s[critere] === haut; vu = vu || s.propose; });
     return { points, sims, propose, horizon, critere, debut: tot };
   }
 

@@ -5,7 +5,7 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const eur = F.eur, dl = Rap.dl, auj = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const nombre = v => { const t = String(v ?? "").replace(/[\s\u00a0\u202f€]/g, "").replace(",", "."); return t === "" || isNaN(t) ? "" : Number(t); };
-  const vide = () => ({ rdv: auj, menePar: lire("menePar") || "", identite: {}, naissance: "", enfants: 0, trimEnfants: 0, trimMilitaires: 0, emploi: "HST", classe: "HC", echelon: "", embauche: "", anciennete56: "", quotite: 100, salaireAnnuel: "", brut36: "", dfs: "oui", chomage: true, joursCP: "", differe: "", valeurMois: "", valeurMoisReel: "", primeForcee: "", csg: "auto", rfr: "", parts: 1, pensionForcee: "", baseForcee: "", sam: "", agirc: "", ircantec: "", pero: "", peroRente: "", carriereLongue: false, choixBase: "auto", depart: "", departAuto: true, simu: [], critere: "droits", horizon: 85, notes: "", crpn: {}, cnav: {}, docs: [], lus: {}, bulletins: {}, exemple: false });
+  const vide = () => ({ rdv: auj, menePar: lire("menePar") || "", identite: {}, naissance: "", enfants: 0, trimEnfants: 0, trimMilitaires: 0, emploi: "HST", classe: "HC", echelon: "", embauche: "", anciennete56: "", quotite: 100, salaireAnnuel: "", brut36: "", dfs: "oui", chomage: true, joursCP: "", differe: "", valeurMois: "", valeurMoisReel: "", primeForcee: "", csg: "auto", rfr: "", parts: 1, pensionForcee: "", baseForcee: "", sam: "", agirc: "", ircantec: "", pero: "", peroRente: "", carriereLongue: false, choixBase: "auto", depart: "", departAuto: true, simu: [], critere: "droits", relu: false, horizon: 85, notes: "", crpn: {}, cnav: {}, docs: [], lus: {}, bulletins: {}, exemple: false });
   function lire(k) { try { return localStorage.getItem("bilan-retraite-" + k); } catch (e) { return null; } }
   function ecrire(k, v) { try { localStorage.setItem("bilan-retraite-" + k, v); } catch (e) { /* stockage indisponible */ } }
   let d = vide();
@@ -97,7 +97,7 @@
     return o;
   }
   async function deposer(liste) {
-    if (!liste.length) return; if (d.exemple) d = vide(); const msg = $("#msg"), erreurs = [];
+    if (!liste.length) return; if (d.exemple) d = vide(); d.relu = false; const msg = $("#msg"), erreurs = [];
     for (let i = 0; i < liste.length; i++) {
       const f = liste[i], pre = `Lecture ${i + 1} sur ${liste.length} : ${f.name}`; msg.textContent = pre;
       try { for (const x of await Lec.lireFichier(f, p => { msg.textContent = `${pre} (reconnaissance du texte ${Math.round(p * 100)} %)`; })) { const o = integrer(x), k = d.docs.findIndex(y => y.type === o.type && o.type !== "inconnu" && y.cle === o.cle && o.type !== "crpn-releve" && o.type !== "attestation-employeur"); if (k >= 0) d.docs[k] = o; else d.docs.push(o); } }
@@ -138,7 +138,7 @@
   }
   $("#form").addEventListener("change", e => {
     const k = e.target.dataset.k; if (!k) return; let v = e.target.value; if (e.target.dataset.n !== undefined) { v = nombre(v); if (v === "" && e.target.value.trim()) { e.target.value = ""; } } else if (v === "true" || v === "false") v = v === "true"; else v = v.trim ? v.trim() : v;
-    mettre(k, v); delete d.lus[k]; delete d.lus[k.split(".").pop()]; e.target.closest(".champ").classList.remove("lu"); if (k === "naissance") { d.depart = ""; d.simu = []; d.departAuto = true; } if (/^(pension|base|prime)Forcee$/.test(k)) d.departAuto = false; departDefaut(); garder();
+    mettre(k, v); d.relu = false; delete d.lus[k]; delete d.lus[k.split(".").pop()]; e.target.closest(".champ").classList.remove("lu"); if (k === "naissance") { d.depart = ""; d.simu = []; d.departAuto = true; } if (/^(pension|base|prime)Forcee$/.test(k)) d.departAuto = false; departDefaut(); garder();
   });
   $("#sam-annees").addEventListener("change", e => { const a = e.target.dataset.an; if (!a) return; cumul(a, nombre(e.target.value)); garder(); formulaire(); });
   $("#carriere").addEventListener("change", e => { const t = e.target; if (t.dataset.l === undefined) return; const l = d.crpn.lignes[t.dataset.l]; l[t.dataset.c] = nombre(t.value) || 0; delete l.doute; garder(); formulaire(); });
@@ -151,11 +151,11 @@
   const manque = () => (!d.naissance ? "la date de naissance" : !d.salaireAnnuel ? "le salaire brut annuel" : "");
   const simulations = () => R.optimiser(d, { horizon: d.horizon, critere: d.critere, dates: d.simu, debut: d.rdv || auj });
   function carteSimulations(op) {
-    const t = `<div class="carte"><h2><span class="pastille"></span><span>La meilleure date, en trois simulations</span></h2>`; if (!op.sims) return `${t}<p class="aide">${esc(op.motif)}</p></div>`;
+    const t = `<div class="carte"><h2><span class="pastille"></span><span>Trois dates à comparer</span></h2>`; if (!op.sims) return `${t}<p class="aide">${esc(op.motif)}</p></div>`;
     const sel = (k, L) => `<select data-regle="${k}">${L.map(([v, x]) => `<option value="${v}"${String(d[k]) === String(v) ? " selected" : ""}>${x}</option>`).join("")}</select>`, li = (L, c) => (L.length ? `<ul class="${c}">${L.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
-    return `${t}<div class="reglages"><label class="champ"><span>La meilleure date est celle qui rapporte le plus</span>${sel("critere", [["droits", "Hors salaires : indemnité, chômage, pensions"], ["total", "Salaires compris"]])}</label><label class="champ"><span>Total compté jusqu'à</span>${sel("horizon", [[80, "80 ans"], [85, "85 ans"], [90, "90 ans"]])}</label></div>
-      <div class="simus">${op.sims.map((s, i) => `<article class="simu${s.propose ? " propose" : ""}"><header><span>${s.nom}</span>${s.propose ? "<b>Date proposée</b>" : ""}</header><strong>${F.ageT(s.r.ageDepart)}</strong><label class="champ"><span>Mois de départ</span><input type="month" data-simu="${i}" value="${s.depart.slice(0, 7)}"></label>${li(s.pour, "pour")}${s.contre.length ? `<h3>À savoir</h3>${li(s.contre, "contre")}` : ""}<button type="button" class="btn ${s.depart === d.depart ? "prim" : "sec"}" data-etudier="${s.depart}"${s.depart === d.depart ? " disabled" : ""}>${s.depart === d.depart ? "Date étudiée" : "Étudier cette date"}</button></article>`).join("")}</div>
-      ${op.sims.some(s => !s.auto) ? `<button type="button" class="btn fin" data-simu-auto>Revenir aux dates proposées</button>` : ""}
+    return `${t}<p class="aide">De quoi choisir, sans choisir à sa place. Le total est un repère : le budget, la santé, la famille et les projets comptent autant.</p><div class="reglages"><label class="champ"><span>Repère : le total perçu</span>${sel("critere", [["droits", "Hors salaires : indemnité, chômage, pensions"], ["total", "Salaires compris"]])}</label><label class="champ"><span>Total compté jusqu'à</span>${sel("horizon", [[80, "80 ans"], [85, "85 ans"], [90, "90 ans"]])}</label></div>
+      <div class="simus">${op.sims.map((s, i) => `<article class="simu${s.propose ? " propose" : ""}"><header><span>${s.nom}</span>${s.propose ? "<b>Total le plus élevé</b>" : ""}</header><strong>${F.ageT(s.r.ageDepart)}</strong><label class="champ"><span>Mois de départ</span><input type="month" data-simu="${i}" value="${s.depart.slice(0, 7)}"></label>${li(s.pour, "pour")}${s.contre.length ? `<h3>À savoir</h3>${li(s.contre, "contre")}` : ""}<button type="button" class="btn ${s.depart === d.depart ? "prim" : "sec"}" data-etudier="${s.depart}"${s.depart === d.depart ? " disabled" : ""}>${s.depart === d.depart ? "Date étudiée" : "Étudier cette date"}</button></article>`).join("")}</div>
+      ${op.sims.some(s => !s.auto) ? `<button type="button" class="btn fin" data-simu-auto>Revenir aux dates calculées</button>` : ""}
       <div class="frise-boite">${F.svgComparer(op.sims, R, d.naissance)}</div>
       <div style="overflow-x:auto"><table class="tab-r"><thead><tr><th></th>${op.sims.map(s => `<th class="d ${s.propose ? "sel" : ""}">${F.ageT(s.r.ageDepart)}</th>`).join("")}</tr></thead><tbody>${Rap.lignesSimulations(op).map(([x, f, fort]) => `<tr><td><b>${esc(x)}</b></td>${op.sims.map(s => `<td class="d ${s.propose ? "sel" : ""}" style="font-weight:${fort ? 700 : 500}${fort ? ";color:#B33867" : ";color:inherit"}">${f(s)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
       <h3 class="sous">Ce que rapporte chaque date de départ</h3><div class="frise-boite">${F.svgCourbe(op)}</div><p class="aide">${esc(Rap.regleChoix(op))}</p></div>`;
@@ -192,9 +192,10 @@
   let url = null;
   async function produire() { const op = simulations(); if (d.departAuto && op.propose) d.depart = op.propose; return Rap.generer(d, R.scenario(d, d.depart), op, { exemple: d.exemple }); }
   async function apercu() {
-    const msg = $("#msg-pdf"), m = manque(); if (m) { msg.textContent = `Il manque ${m}.`; $("#apercu").hidden = true; return; } departDefaut(); msg.textContent = "Préparation…";
+    $("#relu").checked = !!d.relu; const msg = $("#msg-pdf"), m = manque(); if (m) { msg.textContent = `Il manque ${m}.`; $("#apercu").hidden = true; return; } departDefaut(); msg.textContent = "Préparation…";
     try { const { doc } = await produire(); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(doc.output("blob")); $("#apercu").src = url; $("#apercu").hidden = false; msg.textContent = ""; } catch (e) { msg.textContent = `Le PDF n'a pas pu être préparé : ${e.message}`; }
   }
+  $("#relu").addEventListener("change", e => { d.relu = e.target.checked; garder(); apercu(); });
   $("#notes").addEventListener("input", e => { d.notes = e.target.value; garder(); });
   $("#voir-pdf").addEventListener("click", apercu);
   $("#pdf").addEventListener("click", async () => { if (manque()) return apercu(); const { doc, nom } = await produire(); doc.save(nom); });

@@ -469,3 +469,4 @@ details.carte[open] summary{margin-bottom:12px}
 .simu ul{margin:0;padding-left:18px;font-size:14px;line-height:1.45;display:grid;gap:5px}.simu ul.pour li::marker{color:#B33867}.simu ul.contre li::marker{color:#A79FA3}
 .simu .btn{margin-top:auto}.simu .btn[disabled]{opacity:1;cursor:default}
 .titre-date{font-size:21px;margin:10px 0 0;color:#4F1530}h3.sous{font-size:16px;margin:22px 0 8px}
+.relu{display:flex;gap:12px;align-items:flex-start;cursor:pointer}.relu input{width:22px;height:22px;margin:2px 0 0;accent-color:#B33867;flex:none}.relu b{display:block}.relu small{display:block;color:#5F5A5D;font-size:14px;line-height:1.45;margin-top:3px}

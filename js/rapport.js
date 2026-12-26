@@ -74,7 +74,7 @@
     c.bandeau = (cle, etiquette, besoin = 30) => {
       c.place(besoin);
       doc.setFillColor(...FR); doc.rect(0, c.y, L, 12, "F");
-      titre(doc, cle, M, c.y + 8.2, 10.5, BLANC);
+      if (!titre(doc, cle, M, c.y + 8.2, 10.5, BLANC)) { c.police(12, true); c.coul(BLANC); c.T(cle, M, c.y + 8.1); }
       if (etiquette) { c.police(8.5); c.coul(ROSE_TXT); c.T(etiquette, L - M, c.y + 7.8, { align: "right" }); }
       c.y += 18;
     };
@@ -315,14 +315,14 @@
       ["Net à la retraite", s => eur(s.r.phases[s.r.phases.length - 1].net), true], ["Trimestres à la retraite", s => `${s.r.base.trim} / ${s.r.regle.trimestres}`],
       [`Total perçu jusqu'à ${op.horizon} ans, hors salaires`, s => eur(s.droits), op.critere === "droits"], [`Avec les salaires gagnés d'ici au départ`, s => eur(s.total), op.critere === "total"]];
   }
-  const regleChoix = op => `Toutes les fins de mois possibles jusqu'à 65 ans ont été calculées. La date proposée donne le total le plus élevé jusqu'à ${op.horizon} ans (${op.critere === "total" ? "salaires, " : ""}indemnité, chômage et pensions), et la plus proche quand l'écart est inférieur à 0,5 %. Salaire net estimé à ${Math.round(R.NET_SALAIRE * 100)} % du brut.`;
+  const regleChoix = op => `Repère de calcul, pas une recommandation. Toutes les fins de mois jusqu'à 65 ans ont été calculées ; le total additionne ${op.critere === "total" ? "salaires, " : ""}indemnité, chômage et pensions jusqu'à ${op.horizon} ans. À moins de 0,5 % d'écart, le mois le plus proche est retenu. Salaire net estimé à ${Math.round(R.NET_SALAIRE * 100)} % du brut.`;
   function pageSimulations(doc, c, d, r, op, logo) {
     doc.addPage("a4", "landscape"); doc.setFillColor(...FOND); doc.rect(0, 0, 297, 210, "F"); doc.setFillColor(...FR); doc.rect(0, 0, 297, 24, "F");
     titre(doc, "comparer", 14, 12, 15, BLANC); c.police(9.5); c.coul(BLANC); c.T(`${op.sims.length} simulations, à partir de vos documents`, 14, 19); doc.addImage(logo, "PNG", 270, 3, 15.5, 17);
     const n = op.sims.length, e = 5, w = (269 - e * (n - 1)) / n, y0 = 29, prep = op.sims.map(s => { c.police(7.9); const f = L => L.slice(0, 5).map(t => doc.splitTextToSize(c.P(t), w - 11)); return { pour: f(s.pour), contre: f(s.contre) }; });
     const haut = q => [...q.pour, ...q.contre].reduce((t, l) => t + l.length * 3.3 + 1, 0) + (q.contre.length ? 6 : 0), h = 23 + Math.max(...prep.map(haut));
     op.sims.forEach((s, i) => {
-      const x = 14 + i * (w + e); doc.setFillColor(...BLANC); doc.roundedRect(x, y0, w, h, 3, 3, "F"); if (s.propose) { doc.setDrawColor(...FR); doc.setLineWidth(0.9); doc.roundedRect(x, y0, w, h, 3, 3, "S"); c.police(7.6, true); const t = "Date proposée", l = doc.getTextWidth(t) + 6; doc.setFillColor(...FR); doc.roundedRect(x + w - l - 4, y0 + 3.4, l, 5.4, 2.7, 2.7, "F"); c.coul(BLANC); c.T(t, x + w - 4 - l / 2, y0 + 7.1, { align: "center" }); }
+      const x = 14 + i * (w + e); doc.setFillColor(...BLANC); doc.roundedRect(x, y0, w, h, 3, 3, "F"); if (s.propose) { doc.setDrawColor(...FR); doc.setLineWidth(0.9); doc.roundedRect(x, y0, w, h, 3, 3, "S"); c.police(7.6, true); const t = "Total le plus élevé", l = doc.getTextWidth(t) + 6; doc.setFillColor(...FR); doc.roundedRect(x + w - l - 4, y0 + 3.4, l, 5.4, 2.7, 2.7, "F"); c.coul(BLANC); c.T(t, x + w - 4 - l / 2, y0 + 7.1, { align: "center" }); }
       c.police(8); c.coul(GRIS); c.T(s.nom, x + 4, y0 + 6.8); c.police(14, true); c.coul(FR); c.T(F.ageT(s.r.ageDepart), x + 4, y0 + 13.2); c.police(8.5); c.coul(ENCRE); c.T(`Départ le ${dl(s.depart)}`, x + 4, y0 + 17.6);
       let y = y0 + 23.4; const liste = (L, coul) => L.forEach(l => { doc.setFillColor(...coul); doc.circle(x + 5, y - 1, 0.8, "F"); c.police(7.9); c.coul(ENCRE); doc.text(l, x + 7.6, y); y += l.length * 3.3 + 1; });
       liste(prep[i].pour, FR); if (prep[i].contre.length) { y += 1.6; c.police(7.9, true); c.coul(GRIS); c.T("À savoir", x + 4, y); y += 4.2; liste(prep[i].contre, GRIS_CLAIR); }
@@ -336,6 +336,32 @@
     c.police(6.7); c.coul(GRIS); doc.text(doc.splitTextToSize(c.P(regleChoix(op)), 269), 14, y + 3);
   }
 
+  /* Les cartes du choix, les confirmations à obtenir, l'origine des données et la portée du document */
+  const QUESTIONS = [["Mon budget", "De combien ai-je besoin chaque mois, y compris pendant la carence ? Crédits, loyer, enfants à charge."], ["Mon envie de voler", "Est-ce que je me vois continuer un an, trois ans, cinq ans ? Rythme, fatigue, vie de famille."], ["Mon chômage", "Est-ce que j'accepte de m'inscrire à France Travail et d'en respecter les obligations, dont la recherche d'emploi ?"],
+    ["Mon conjoint", "Sa date de départ, ses revenus, sa mutuelle : que devient notre budget commun ?"], ["Mes projets", "Autre activité, déménagement, voyages : à quel âge ai-je envie de les commencer ?"], ["L'imprévu", "Que se passe-t-il si la règle change, si je perds mon aptitude ou si mes revenus baissent ?"]];
+  const CONFIRMATIONS = [["CRPN", "Notification de droits à jour et simulation à la date visée : pension, décote, majoration, mesures 2 et 3."], ["Air France, Pôle RH PNC", "Montant de l'indemnité, motif de fin de contrat et date de départ."], ["France Travail", "Droit à l'allocation, montant, carence et durée."], ["Assurance retraite", "Relevé de carrière corrigé, trimestres enfants compris, et estimation de la retraite de base."], ["Service des impôts", "Imposition de l'indemnité et effet du départ sur l'impôt de l'année."]];
+  function donnees(d, r) {
+    const N = (root.Lecture && root.Lecture.NOMS) || {}, lu = k => (d.lus[k] || d.lus[k.split(".").pop()] ? "Lu dans un document" : "Déclaré ou saisi"), L = [], add = (t, v, o) => { if (v !== "" && v !== undefined && v !== null) L.push([t, v, o]); };
+    add("Documents remis", [...new Set((d.docs || []).filter(x => x.ok).map(x => N[x.type] || x.type))].join(", ") || "Aucun", "");
+    add("Naissance, enfants", `${dl(d.naissance)}, ${d.enfants || 0} enfant${d.enfants > 1 ? "s" : ""}`, lu("naissance"));
+    add("Emploi", `${R.EMPLOIS[d.emploi]}, ${(R.CLASSES[d.classe] || "").toLowerCase()}${d.echelon ? `, échelon ${d.echelon}` : ""}`, lu("emploi"));
+    if (d.embauche) add("Entrée chez Air France", dl(d.embauche), lu("embauche"));
+    add("Salaire brut annuel", d.salaireAnnuel ? eur(d.salaireAnnuel) : "", lu("salaireAnnuel")); add("Brut mensuel moyen, 36 mois", d.brut36 ? eur(d.brut36) : "", lu("brut36"));
+    if (r.crpn.source) add("Carrière CRPN", `${nj(r.crpn.joursActuels)} jours validés au ${dl(r.crpn.fin)}`, r.crpn.source === "releve" ? "Relevé de carrière" : "Notification de droits");
+    if (d.pensionForcee) add("Pension CRPN", eur(d.pensionForcee), lu("pensionForcee")); if (d.primeForcee) add("Indemnité de départ", eur(d.primeForcee), lu("primeForcee")); if (d.baseForcee) add("Retraite de base", eur(d.baseForcee), lu("baseForcee"));
+    if (d.cnav && d.cnav.trimestres) add("Trimestres", `${d.cnav.trimestres} enregistrés${d.trimEnfants ? ` + ${d.trimEnfants} enfants` : ""}${d.trimMilitaires ? ` + ${d.trimMilitaires} militaires` : ""}`, lu("cnav.trimestres"));
+    add("Salaire annuel moyen", eur(r.sam.sam), r.sam.source === "saisi" ? "Déclaré ou saisi" : "Estimé"); add("CSG sur les pensions", pc(r.prelevements.csg), r.prelevements.source);
+    return L;
+  }
+  const PORTEE = ["Ce document informe l'adhérent pour l'aider à choisir. Il ne recommande aucune date de départ et n'engage ni l'UNAC, ni les organismes cités.",
+    "Les montants sont des estimations, calculées avec les documents remis, les déclarations de l'adhérent et les règles connues au jour de l'entretien. Une donnée manquante ou inexacte, ou une règle modifiée, peut changer le résultat.",
+    "Les calculs supposent le même emploi, le même temps de travail et le même salaire jusqu'au départ, et des barèmes stables, en euros d'aujourd'hui.",
+    "La demande de cessation d'activité est une décision importante : elle se prend après confirmation écrite des droits par chaque organisme."];
+  function signatures(c, d) {
+    const doc = c.doc, w = (L - 2 * M - 6) / 2, h = 38; c.place(h + 16); c.paragraphe("J'ai relu les données utilisées, j'ai reçu ces explications et le choix de ma date de départ m'appartient.", 10, true);
+    [["L'adhérent", nomComplet(d.identite || {})], ["Le délégué", d.menePar || ""]].forEach(([t, n], i) => { const x = M + i * (w + 6); doc.setFillColor(...BLANC); doc.roundedRect(x, c.y, w, h, 3, 3, "F"); c.police(9, true); c.coul(FR); c.T(t, x + 5, c.y + 7); c.police(9); c.coul(ENCRE); c.T(n, x + 5, c.y + 12.5); c.police(8); c.coul(GRIS); c.T("Date et signature", x + 5, c.y + 18.5); }); c.y += h + 7;
+  }
+
   async function generer(d, r, op, opts = {}) {
     const J = await bibliotheque(), doc = new J({ unit: "mm", format: "a4" }); await policesCharte(doc);
     const logo = await image("img/logo-unac-blanc.png"), rdv = d.rdv, id = d.identite || {}, qui = d.menePar || "";
@@ -345,7 +371,8 @@
 
     c.couverture("bilan", "retraite", `Entretien individuel du ${dl(rdv)}${opts.exemple ? " · Exemple fictif" : ""}`, logo, 68);
     c.cartouches(["adherent", (x, y) => { c.nom(x, y + 14, id, 11); c.police(8.5); c.coul(GRIS); c.T([id.matricule ? `Matricule ${id.matricule}` : "", R.EMPLOIS[d.emploi]].filter(Boolean).join(" · "), x, y + 20); c.T(`Naissance : ${dl(d.naissance)}${d.enfants ? ` · ${d.enfants} enfant${d.enfants > 1 ? "s" : ""}` : ""}`, x, y + 25); }], c.blocDelegue(dq));
-    c.paragraphe(`Départ étudié : le ${dl(r.depart)}, à ${F.ageT(r.ageDepart)}.`, 13, true, FR);
+    c.paragraphe(`Départ détaillé dans ce document : le ${dl(r.depart)}, à ${F.ageT(r.ageDepart)}.`, 13, true, FR);
+    if (op && op.sims && op.sims.length > 1) c.paragraphe("D'autres dates sont comparées page suivante. Le choix de la date vous appartient.", 10);
     c.chiffres([[r.prime.montant ? eur(r.prime.montant) : "-", "indemnité de départ, brut"], [eur(premier.net), "net par mois juste après le départ"], [eur(fin.net), "net par mois à la retraite"], [n2(r.crpn.annuites), "annuités CRPN au départ"]]);
     c.bandeau("dates");
     c.tableau({ head: [["Date", "Mon âge", "Étape", "À retenir"]], body: datesCles(d, r).map(x => [dl(x.date), x.age, c.P(x.titre), c.P(x.detail)]), columnStyles: { 0: { cellWidth: 24, fontStyle: "bold", textColor: FR }, 1: { cellWidth: 28 }, 2: { cellWidth: 52, fontStyle: "bold" } } });
@@ -369,7 +396,11 @@
 
     doc.addPage("a4", "portrait"); c.fond(); c.entete(); c.y = 22;
     if (Number(d.pero) || Number(d.peroRente)) c.message(`PERO : ${[Number(d.pero) ? `${eur(d.pero)} de capital` : "", Number(d.peroRente) ? `rente estimée à ${eur(d.peroRente)} par an` : ""].filter(Boolean).join(", ")}`, r.chomage.ouvert ? `Déblocage possible en capital à la fin de vos droits au chômage, vers le ${dl(r.chomage.fin)}. Non compté dans les revenus mensuels.` : "Non compté dans les revenus mensuels.");
-    c.bandeau("calculs", "", 70);
+    c.bandeau("Ce qui compte dans mon choix", "", 60); c.paragraphe("Le montant ne décide pas de tout. À reprendre au calme, chez soi, avant de choisir.", 9.5, false, GRIS);
+    c.tableau({ body: QUESTIONS.map(l => l.map(c.P)), columnStyles: { 0: { cellWidth: 42, fontStyle: "bold", textColor: FR } } });
+    c.bandeau("À faire confirmer par écrit avant de décider", "", 60);
+    c.tableau({ body: CONFIRMATIONS.map(l => ["", ...l.map(c.P)]), columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 46, fontStyle: "bold" } }, didDrawCell: q => { if (q.section === "body" && q.column.index === 0) { doc.setDrawColor(...FR); doc.setLineWidth(0.5); doc.roundedRect(q.cell.x + 2.6, q.cell.y + q.cell.height / 2 - 1.9, 3.8, 3.8, 0.8, 0.8, "S"); } } });
+    c.page(); c.bandeau("calculs", "", 70);
     c.paragraphe(`Net après prélèvements sociaux, avant impôt sur le revenu : ${pc(r.prelevements.crpn)} sur la pension CRPN et la majoration, ${pc(r.prelevements.cnav)} sur la bonification et la retraite de base (CSG à ${pc(r.prelevements.csg)}).`, 8.5, false, GRIS);
     c.paragraphe("Chaque ligne reprend la formule et vos chiffres : vous pouvez refaire le calcul si votre situation change.", 9.5, false, GRIS);
     calculs(d, r).forEach(([t, ls]) => {
@@ -383,9 +414,12 @@
     if (al.length) { c.bandeau("points", "", 40); al.forEach(a => c.point({ titre: a.titre, statut: "verif" }, a.detail)); c.y += 4; }
     if ((d.notes || "").trim()) { c.bandeau("notes", "", 36); d.notes.trim().split(/\n+/).forEach(t => c.paragraphe(t, 10)); }
     c.questions("CRPN : crpn.fr · Assurance retraite : lassuranceretraite.fr · France Travail : francetravail.fr · Relevé tous régimes : info-retraite.fr");
+    c.page(); c.bandeau("Les données utilisées"); if (!d.relu) c.message("Données à relire avec l'adhérent", "La relecture n'a pas été confirmée : une erreur de lecture ou de saisie changerait les montants.", true);
+    c.tableau({ head: [["Donnée", "Valeur retenue", "Origine"]], body: donnees(d, r).map(l => l.map(c.P)), columnStyles: { 0: { cellWidth: 48, fontStyle: "bold" }, 2: { cellWidth: 48, textColor: GRIS } } });
+    c.bandeau("La portée de ce document", "", 100); PORTEE.forEach(t => c.paragraphe(t, 9.3)); c.y += 2; signatures(c, d);
     // Pieds de page (la frise est en paysage)
     const n = doc.getNumberOfPages();
-    for (let i = 1; i <= n; i++) { doc.setPage(i); const W = doc.internal.pageSize.getWidth(), Ht = doc.internal.pageSize.getHeight(), x = i > 1 && i <= paysages ? 14 : M; c.police(7.5); c.coul(GRIS); c.T(`Entretien du ${dl(rdv)}${opts.exemple ? " · Exemple fictif" : ""}`, x, Ht - 7); c.T(`${i} / ${n}`, W - x, Ht - 7, { align: "right" }); }
+    for (let i = 1; i <= n; i++) { doc.setPage(i); const W = doc.internal.pageSize.getWidth(), Ht = doc.internal.pageSize.getHeight(), x = i > 1 && i <= paysages ? 14 : M; c.police(7.5); c.coul(GRIS); c.T(`Entretien du ${dl(rdv)}${opts.exemple ? " · Exemple fictif" : ""} · Estimation non contractuelle`, x, Ht - 7); c.T(`${i} / ${n}`, W - x, Ht - 7, { align: "right" }); }
     doc.setProperties({ title: "Bilan individualisé retraite", author: "UNAC Section Air France" });
     return { doc, nom: nomFichier(["UNAC", "Bilan-retraite", id.nom, id.prenom, rdv]) };
   }
