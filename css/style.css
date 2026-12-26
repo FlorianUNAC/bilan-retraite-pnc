@@ -292,3 +292,4 @@ footer{padding:0 var(--marge) 110px;color:var(--muet);font-size:14px}
 @supports (corner-shape:squircle){.carte,.piste,.btn,.simu,.depot,.onglets,.onglets button,.attendus li,.docl,.champ input,.champ select{corner-shape:squircle}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 #incomplet{margin:0 0 16px}
+.ciel~.ages,.ages{container-type:inline-size}@container (max-width:640px){.ages small{display:none}}
