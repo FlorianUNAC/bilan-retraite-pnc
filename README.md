@@ -6,6 +6,10 @@ Le délégué dépose les documents de l'adhérent, vérifie sa situation, compa
 
 **Confidentialité.** Tout se passe dans le navigateur : aucun serveur, aucun envoi. Le numéro de sécurité sociale n'est pas relevé. La saisie reste dans l'onglet ouvert ; « Enregistrer le dossier » crée un fichier sur l'appareil. Ne jamais déposer de document ni de dossier d'adhérent dans ce dépôt public.
 
+## Parcours
+
+Accueil, puis cinq étapes : cadre à signer, documents, situation (un sujet à la fois), dates, compte rendu. À l'étape Dates, `js/piste.js` affiche un curseur en forme d'avion, de 55 à 65 ans : les montants et les raisons suivent en direct (souris, doigt ou flèches du clavier).
+
 ## Documents lus
 
 | Document | Ce qui est repris |

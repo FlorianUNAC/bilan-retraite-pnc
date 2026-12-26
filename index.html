@@ -3,111 +3,125 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow">
 <title>Bilan Retraite PNC · UNAC</title>
-<meta name="description" content="Outil interne des délégués UNAC pour les entretiens retraite. Calcul sur l'appareil, aucune donnée envoyée.">
+<meta name="robots" content="noindex">
 <meta name="theme-color" content="#4F1530">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="apple-mobile-web-app-title" content="Bilan Retraite">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-<header class="hero">
-  <div class="in">
-    <img class="logo" src="img/logo-unac-blanc.png" alt="UNAC">
-    <div>
-      <h1 class="logotype"><img src="img/titre-blanc.svg" alt="Bilan Retraite PNC"></h1>
-      <p>Déposez les relevés de l'adhérent, choisissez une date de départ, remettez-lui sa frise et ses calculs à la fin de l'entretien.</p>
-      <div class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Réservé aux délégués UNAC · rien n'est envoyé</div>
-    </div>
-    <img class="picto" src="img/calendrier.svg" alt="">
+<body class="sur-accueil">
+
+<header class="barre">
+  <div class="barre-in">
+    <button class="marque" type="button" data-aller="accueil" aria-label="Retour à l'accueil"><img src="img/logo-unac-blanc.png" alt="UNAC"></button>
+    <nav class="route" aria-label="Étapes de l'entretien"><ol id="route"></ol></nav>
+    <div class="barre-outils"><span class="puce-exemple" id="bandeau-exemple" hidden>Exemple fictif</span><button class="btn clair" type="button" id="enregistrer">Enregistrer</button></div>
   </div>
 </header>
 
-<nav class="etapes" aria-label="Étapes">
-  <ol>
-    <li><button data-aller="1" class="on"><span class="n">1</span><span><b>Documents</b><small>Lecture automatique</small></span></button></li>
-    <li><button data-aller="2"><span class="n">2</span><span><b>Situation</b><small>Vérifier, compléter</small></span></button></li>
-    <li><button data-aller="3"><span class="n">3</span><span><b>Départ</b><small>Frise et montants</small></span></button></li>
-    <li><button data-aller="4"><span class="n">4</span><span><b>Compte rendu</b><small>PDF à remettre</small></span></button></li>
-  </ol>
-</nav>
+<main id="contenu">
 
-<main>
-  <div class="barre-delegue">
-    <label class="bd-choix"><span>Entretien mené par</span><input id="menePar" placeholder="Prénom Nom" autocomplete="off" style="border:1.5px solid var(--bord);border-radius:11px;padding:8px 11px;min-width:210px"></label>
-    <div class="bd-actions">
-      <button class="btn fin" type="button" id="nouveau">Nouvel entretien</button>
-      <button class="btn fin" type="button" id="ouvrir">Ouvrir un dossier</button>
-      <button class="btn sec" type="button" id="enregistrer">Enregistrer le dossier</button>
-      <input type="file" id="fichier-dossier" accept="application/json,.json" hidden>
+  <section class="ecran accueil on" id="e-accueil" aria-labelledby="t-accueil">
+    <div class="acc-haut">
+      <img class="acc-logo" src="img/logo-unac-blanc.png" alt="UNAC Section Air France">
+      <span class="acc-cle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Réservé aux délégués · rien n'est envoyé</span>
     </div>
-  </div>
-  <div class="note-suivi bandeau-exemple" id="bandeau-exemple" hidden><b>Exemple fictif</b> : personne et montants inventés. Déposer un document ou ouvrir un dossier efface l'exemple.</div>
-
-  <section class="etape on" id="etape-1"><div class="pile">
-    <div class="carte">
-      <h2><span class="pastille"></span><span>Avant de commencer : le cadre, signé</span></h2>
-      <p class="aide">Une page : ce que l'UNAC fait et ne fait pas, ce que l'adhérent fournit, l'usage de ses données. À faire signer avant d'ouvrir ses documents.</p>
-      <div class="reglages"><label class="champ"><span>Durée de conservation du dossier</span><input id="conservation" placeholder="À fixer par l'UNAC" autocomplete="off"></label><label class="champ"><span>Contact pour les données personnelles</span><input id="contactDonnees" placeholder="Adresse e-mail UNAC" autocomplete="off"></label></div>
-      <button class="btn sec" type="button" id="cadre">Télécharger le cadre à signer</button>
-    </div>
-    <div class="carte import-auto">
-      <div>
-        <h2><span class="pastille"></span><span>Documents de l'adhérent</span></h2>
-        <p class="aide">Déposez tout d'un coup, dans n'importe quel ordre. Les PDF téléchargés depuis les sites sont lus exactement ; les captures d'écran et les photos fonctionnent aussi, à relire.</p>
-        <button class="btn fin" type="button" id="exemple" style="padding-left:0">Voir un exemple fictif</button>
+    <div class="acc-corps">
+      <div class="acc-texte">
+        <img class="acc-titre" src="img/titre-blanc.svg" alt="Bilan Retraite PNC">
+        <h1 id="t-accueil" tabindex="-1">Comparer les dates de départ, pour que l'adhérent choisisse.</h1>
+        <div class="acc-actions">
+          <button class="btn blanc grand" type="button" id="nouveau">Commencer un entretien</button>
+          <button class="btn verre grand" type="button" id="reprendre" hidden></button>
+        </div>
+        <div class="acc-liens"><button type="button" id="ouvrir">Ouvrir un dossier enregistré</button><button type="button" id="exemple">Essayer avec un exemple</button></div>
+        <input type="file" id="fichier-dossier" accept="application/json,.json" hidden>
       </div>
-      <label class="depot" id="depot"><img src="img/factures.svg" alt=""><span><b>Déposer les documents</b><small>PDF, images ou calculateurs Excel · lus sur cet appareil</small></span><input type="file" id="fichiers" accept="application/pdf,.pdf,image/*,.xlsx,.xlsm" multiple hidden></label>
-      <div class="msg-import" id="msg" aria-live="polite"></div>
+      <div class="acc-demo"><div id="demo"></div></div>
     </div>
-    <div class="carte">
-      <h2><span class="pastille"></span><span>Ce qui sert au calcul</span></h2>
-      <ul class="attendus" id="attendus"></ul>
-      <div class="docs-liste" id="docs"></div>
-    </div>
-    <div class="actions"><span></span><div class="d"><button class="btn prim" data-aller="2">Vérifier la situation</button></div></div>
-  </div></section>
+    <ol class="acc-etapes">
+      <li><b>Signer le cadre</b><span>Une page, avant de commencer</span></li>
+      <li><b>Déposer les documents</b><span>Ils sont lus sur cet appareil</span></li>
+      <li><b>Vérifier la situation</b><span>Un sujet à la fois</span></li>
+      <li><b>Comparer les dates</b><span>De 55 à 65 ans, en direct</span></li>
+      <li><b>Remettre le compte rendu</b><span>Un PDF relu et signé</span></li>
+    </ol>
+  </section>
 
-  <section class="etape" id="etape-2"><div class="pile">
-    <div id="form" class="pile"></div>
-    <details class="carte" id="bloc-sam"><summary>Retraite de base : salaires année par année</summary><div id="sam-annees"></div></details>
-    <details class="carte" id="bloc-carriere"><summary>Carrière CRPN année par année</summary><div id="carriere"></div></details>
-    <div class="actions"><button class="btn fin" data-aller="1">Documents</button><div class="d"><button class="btn prim" data-aller="3">Voir la frise</button></div></div>
-  </div></section>
+  <section class="ecran" id="e-cadre" aria-labelledby="t-cadre">
+    <div class="titre"><h1 id="t-cadre" tabindex="-1">D'abord, le cadre</h1><p>Une page à lire et à signer ensemble, avant d'ouvrir le moindre document.</p></div>
+    <div class="deux">
+      <div class="carte">
+        <div class="ouinon">
+          <div><h2>On fait</h2><ul><li>Lire les documents ensemble</li><li>Expliquer les règles du jour</li><li>Comparer plusieurs dates</li></ul></div>
+          <div class="non"><h2>On ne fait pas</h2><ul><li>Conseiller une date</li><li>Garantir un montant ou un droit</li><li>Faire les démarches à sa place</li></ul></div>
+        </div>
+        <button class="btn prim" type="button" id="btn-cadre">Télécharger la page à signer</button>
+        <label class="relu"><input type="checkbox" id="cadre-signe"><span><b>L'adhérent a signé le cadre</b><small>Sans cette signature, le compte rendu reste un projet.</small></span></label>
+      </div>
+      <div class="carte">
+        <h2>Pour remplir la page</h2>
+        <div class="champs une"><label class="champ"><span>Entretien mené par</span><input id="menePar" placeholder="Prénom Nom" autocomplete="off"></label><label class="champ"><span>Durée de conservation du dossier</span><input id="conservation" placeholder="À fixer par l'UNAC" autocomplete="off"></label><label class="champ"><span>Contact pour les données personnelles</span><input id="contactDonnees" placeholder="Adresse e-mail UNAC" autocomplete="off"></label></div>
+        <p class="aide">Ces trois réponses sont gardées pour les prochains entretiens.</p>
+      </div>
+    </div>
+  </section>
 
-  <section class="etape" id="etape-3"><div class="pile">
-    <div class="carte">
-      <h2><span class="pastille"></span><span>Date de départ</span></h2>
-      <p class="aide">Le départ a toujours lieu le dernier jour d'un mois.</p>
-      <div class="barre-depart"><label class="champ"><span>Mois de départ</span><input type="month" id="moisDepart"></label><div class="champ"><span>Ou à l'âge de</span><div class="ages" id="ages"></div></div></div>
-    </div>
-    <div id="resultat" class="pile"></div>
-    <div class="actions"><button class="btn fin" data-aller="2">Situation</button><div class="d"><button class="btn prim" data-aller="4">Préparer le compte rendu</button></div></div>
-  </div></section>
+  <section class="ecran" id="e-documents" aria-labelledby="t-documents">
+    <div class="titre"><h1 id="t-documents" tabindex="-1">Déposez ses documents</h1><p>Tous ensemble, dans n'importe quel ordre. Ils sont lus sur cet appareil.</p></div>
+    <label class="depot" id="depot"><img src="img/factures.svg" alt=""><span><b>Glissez les fichiers ici, ou touchez pour choisir</b><small>PDF d'origine de préférence. Les photos et les calculateurs Excel fonctionnent aussi.</small></span><input type="file" id="fichiers" accept="application/pdf,.pdf,image/*,.xlsx,.xlsm" multiple hidden></label>
+    <div class="msg-import" id="msg" aria-live="polite"></div>
+    <ul class="attendus" id="attendus"></ul>
+    <div class="docs-liste" id="docs"></div>
+  </section>
 
-  <section class="etape" id="etape-4"><div class="pile">
-    <div class="carte">
-      <h2><span class="pastille"></span><span>Avant de remettre le document</span></h2>
-      <label class="relu"><input type="checkbox" id="relu"><span><b>J'ai relu les données avec l'adhérent</b><small>Salaires, trimestres, carrière CRPN, emploi. À cocher seulement si c'est fait.</small></span></label>
-      <label class="relu"><input type="checkbox" id="cadre-signe"><span><b>L'adhérent a signé le cadre de l'entretien</b><small>Sans ces deux cases, le compte rendu porte la mention « PROJET » et ne comporte pas de signatures.</small></span></label>
-      <p class="aide" style="margin:14px 0 0">À l'oral aussi : comparer, expliquer, sans dire « pars à telle date » ni « tu auras tant ».</p>
+  <section class="ecran" id="e-situation" aria-labelledby="t-situation">
+    <div class="titre"><h1 id="t-situation" tabindex="-1">Vérifiez sa situation</h1><p>Un sujet à la fois. Ce qui a été lu dans un document est signalé.</p></div>
+    <div class="sujets"><nav class="sujets-nav" id="sujets" aria-label="Sujets"></nav>
+      <div class="sujets-corps"><div id="form"></div>
+        <details class="carte repli" id="bloc-carriere" hidden><summary>Carrière CRPN année par année</summary><div id="carriere"></div></details>
+        <details class="carte repli" id="bloc-sam" hidden><summary>Salaires année par année</summary><div id="sam-annees"></div></details>
+      </div></div>
+  </section>
+
+  <section class="ecran large" id="e-depart" aria-labelledby="t-depart">
+    <div class="titre"><h1 id="t-depart" tabindex="-1">Et si le départ, c'était…</h1><p>Déplacez l'avion : les montants suivent. À l'adhérent de choisir.</p></div>
+    <p class="attention" id="incomplet" role="status" hidden></p>
+    <div id="piste"></div>
+    <div id="resultat"></div>
+  </section>
+
+  <section class="ecran large" id="e-compte-rendu" aria-labelledby="t-compte-rendu">
+    <div class="titre"><h1 id="t-compte-rendu" tabindex="-1">Relire, puis remettre</h1><p>L'adhérent et le délégué signent la dernière page.</p></div>
+    <div class="remise">
+      <div class="remise-cote">
+        <div class="carte">
+          <h2>Avant de remettre</h2>
+          <p class="etat-cadre" id="etat-cadre"></p>
+          <label class="relu"><input type="checkbox" id="relu"><span><b>J'ai relu les données avec l'adhérent</b><small>Salaires, trimestres, carrière CRPN, emploi. À cocher seulement si c'est fait.</small></span></label>
+          <p class="etat-pdf" id="etat-pdf"></p>
+          <button class="btn prim grand" type="button" id="pdf">Télécharger le PDF</button>
+          <span class="msg-import" id="msg-pdf" aria-live="polite"></span>
+        </div>
+        <div class="carte">
+          <h2>Notes de l'entretien</h2>
+          <p class="aide">Des faits et des questions, jamais un conseil de date ni une information de santé.</p>
+          <textarea class="notes" id="notes" aria-label="Notes de l'entretien" placeholder="Questions posées, choix à faire, pièces à demander…"></textarea>
+          <button class="btn sec" type="button" id="voir-pdf">Mettre à jour l'aperçu</button>
+        </div>
+      </div>
+      <iframe id="apercu" title="Aperçu du compte rendu" hidden></iframe>
     </div>
-    <div class="carte">
-      <h2><span class="pastille"></span><span>Notes de l'entretien</span></h2>
-      <p class="aide">Elles figurent dans le compte rendu : des faits et des questions, jamais un conseil de date ni une information de santé.</p>
-      <textarea class="notes" id="notes" placeholder="Questions posées, choix à faire, pièces à demander…"></textarea>
-      <div class="actions" style="margin-top:14px"><span class="msg-import" id="msg-pdf" style="margin:0" aria-live="polite"></span><div class="d"><button class="btn sec" type="button" id="voir-pdf">Actualiser l'aperçu</button><button class="btn prim" type="button" id="pdf">Télécharger le PDF</button></div></div>
-    </div>
-    <iframe id="apercu" title="Aperçu du compte rendu" hidden></iframe>
-  </div></section>
+  </section>
 </main>
 
-<footer><div class="bloc">
-  <div><b>Confidentialité</b><br>Les documents sont lus dans le navigateur et ne quittent pas l'appareil. Le numéro de sécurité sociale n'est pas relevé. Rien n'est gardé après la fermeture de l'onglet, sauf si vous enregistrez le dossier.</div>
-  <div><b>Portée</b><br>Estimations en euros d'aujourd'hui. Barèmes vérifiés en décembre 2026. Seuls la CRPN, France Travail, l'Assurance retraite et Air France fixent les droits définitifs.</div>
+<div class="suite" id="suite"><div class="suite-in"><button class="btn fin" type="button" id="precedent"></button><button class="btn prim grand" type="button" id="suivant"></button></div></div>
+
+<footer><div class="pied">
+  <p><b>Confidentialité.</b> Les documents sont lus dans le navigateur et ne quittent pas l'appareil. Le numéro de sécurité sociale n'est pas relevé. Rien n'est gardé après la fermeture de l'onglet, sauf si vous enregistrez le dossier.</p>
+  <p><b>Portée.</b> Estimations brutes, en euros d'aujourd'hui. Barèmes vérifiés en décembre 2026. Seuls la CRPN, France Travail, l'Assurance retraite et Air France fixent les droits.</p>
 </div></footer>
 
 <script src="vendor/pdf.min.js"></script>
@@ -119,6 +133,7 @@
 <script src="js/lecture.js"></script>
 <script src="js/frise.js"></script>
 <script src="js/rapport.js"></script>
+<script src="js/piste.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
