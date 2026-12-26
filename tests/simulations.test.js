@@ -7,7 +7,7 @@ test("Trois simulations : au plus tôt, avant 60 ans, à partir de 60 ans", () =
   const p = s.find(x => x.propose), m = Math.max(...o.points.map(q => q.droits)); assert.ok(p.droits >= m * 0.99); assert.ok(s.every(x => p.droits >= x.droits * 0.995));
 });
 test("Total vérifié à la main : indemnité + chaque période jusqu'à 85 ans", () => {
-  const r = R.scenario(base, "2030-11-30"), c = R.cumul(base, r, "2030-11-30", 85); let t = r.prime.montant; r.phases.forEach(p => { t += p.net * R.jours(p.debut, p.fin || "2057-08-20") / 30.4375; }); assert.ok(Math.abs(t - c.droits) < 0.01); assert.equal(c.salaires, 0);
+  const r = R.scenario(base, "2030-11-30"), c = R.cumul(base, r, "2030-11-30", 85); let t = r.prime.montant; r.phases.forEach(p => { t += p.brut * R.jours(p.debut, p.fin || "2057-08-20") / 30.4375; }); assert.ok(Math.abs(t - c.droits) < 0.01); assert.equal(c.salaires, 0);
 });
 test("Date choisie, retour, et montants saisis sans effet sur la recherche", () => {
   const o = R.optimiser(base, { dates: [null, "2031-08-31", null] }); assert.equal(o.sims[1].depart, "2031-08-31"); assert.equal(o.sims[1].nom, "Date choisie");

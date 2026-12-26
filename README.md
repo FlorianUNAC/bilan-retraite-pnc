@@ -21,15 +21,15 @@ PDF d'origine de préférence ; captures et photos reconnues par Tesseract, à r
 
 ## Responsabilité
 
-Le compte rendu informe, il ne recommande pas. Il indique l'origine de chaque donnée, les hypothèses, les confirmations écrites à obtenir, et se termine par une page signée par l'adhérent et le délégué. Le texte est à faire valider par l'UNAC.
+Le compte rendu informe, il ne recommande pas. Un cadre d'une page est signé avant l'entretien. Sans ce cadre et sans relecture des données, le compte rendu reste un projet, sans signatures. Il indique l'origine de chaque donnée, les hypothèses, les confirmations écrites à obtenir, et se termine par une page signée par l'adhérent et le délégué. Le texte est à faire valider par l'UNAC.
 
 ## Règles de calcul (`js/regles.js`)
 
 - **Pension CRPN** : notice CRPN « Calcul des pensions » (art. R. 6527-34 et suivants du code des transports). 1,85 % par annuité jusqu'à 4 plafonds, 1,40 % au-delà ; 25 meilleures annuités, les suivantes selon le taux de valorisation ; pension minimale ; décote de 5 % par annuité manquante avant 60 ans.
 - **Majoration, bonification, mesures 2 et 3** : notice CRPN « Prestations 1 à 4 ».
 - **Indemnité de départ** : barème du 1er avril 2026 (NA 26.03) et tranches de l'estimateur Air France (le jour anniversaire reste dans la tranche précédente ; embauches depuis le 20/12/2022 à part).
-- **Dates à comparer** : toutes les fins de mois de 55 à 65 ans sont calculées, à partir de 5 mois après l'entretien. Repère : total net jusqu'à 85 ans (80 ou 90 au choix), hors salaires ou salaires compris (net estimé à 78 % du brut), en euros constants. À moins de 0,5 % d'écart, la date la plus proche l'emporte. Trois simulations : au plus tôt, la meilleure avant 60 ans, la meilleure à partir de 60 ans ; chaque mois reste modifiable.
-- **Net** : CSG selon le revenu fiscal de référence, CRDS, CASA, et 1 % maladie sur la pension CRPN et la majoration.
+- **Dates à comparer** : toutes les fins de mois de 55 à 65 ans sont calculées, à partir de 5 mois après l'entretien. Repère : total brut jusqu'à 85 ans (80 ou 90 au choix), hors salaires ou salaires bruts compris, en euros constants. À moins de 0,5 % d'écart, la date la plus proche l'emporte. Trois simulations : au plus tôt, la meilleure avant 60 ans, la meilleure à partir de 60 ans ; chaque mois reste modifiable.
+- **Montants affichés en brut**, seuls comparables aux notifications des organismes. Les prélèvements ne servent qu'à calculer la pension nette déduite du chômage : CSG selon le revenu fiscal de référence, CRDS, CASA, et 1 % maladie sur la pension CRPN et la majoration.
 - **Chômage** : règles Unédic 2026 ; déduction de 50 % puis 75 % de la pension CRPN nette, hors majoration, sur l'allocation brute ; puis 3 % de retraite complémentaire, CSG et CRDS au-delà de 61 € par jour. Différé de 150 jours dès que l'indemnité dépasse 6 mois (règle du stage retraite), modifiable.
 - **Retraite de base** : âge légal et trimestres après la LFSS 2026 ; 4 trimestres au plus par année civile. Salaire annuel moyen sur les meilleures années, plafonnées et revalorisées ; les cumuls bruts Sécurité sociale saisis remplacent l'estimation.
 

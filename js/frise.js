@@ -19,7 +19,7 @@
     // Largeur des colonnes : proportionnelle à la durée, avec un minimum lisible
     const mini = Math.min(33, w / n * 0.86), dur = ph.map(p => (p.fin ? R.jours(p.debut, p.fin) : 900)), somme = dur.reduce((s, d) => s + d, 0), libre = w - mini * n;
     const larg = [mini + 0, ...dur.map(d => mini + libre * d / somme)];
-    const haut = y + 21, axe = y + h - 30, hMax = axe - haut - 9, maxi = Math.max(...ph.map(p => p.net)), k = hMax / maxi;
+    const haut = y + 21, axe = y + h - 30, hMax = axe - haut - 9, maxi = Math.max(...ph.map(p => p.brut)), k = hMax / maxi;
     // Colonne « En activité »
     let cx = x; const nombreux = n > 6, tT = nombreux ? 7.4 : 8.6;
     const etiquette = (nom, sous, x0, w0, fond, coul) => { g.poly([[x0, y], [x0 + w0 - 3.6, y], [x0 + w0 - 0.8, y + 6.5], [x0 + w0 - 3.6, y + 13], [x0, y + 13], ...(x0 > x ? [[x0 + 2.8, y + 6.5]] : [])], fond); const d = x0 > x ? 4.2 : 3; const ls = g.couper(nom, tT, true, w0 - d - 3.6).slice(0, 2); if (ls.length > 1) ls.forEach((l, i) => g.texte(l, x0 + d, y + 5.6 + i * 3.5, tT - 0.6, { gras: true, coul })); else { g.texte(ls[0], x0 + d, y + 5.8, tT, { gras: true, coul }); g.texte(sous, x0 + d, y + 9.9, 6.6, { coul }); } };
@@ -38,17 +38,17 @@
       etiquette(p.nom, dernier ? "à vie" : duree(p.debut, p.fin, R), cx, w0, dernier ? C.prune : C.fr, C.blanc);
       let yy = axe;
       p.elements.forEach((e, j) => {
-        const hh = e.net * k, s = SOURCES[e.cle]; yy -= hh; g.rect(cx, yy, wb, Math.max(0.4, hh - 0.5), s.fond, Math.min(1.4, hh / 3));
-        if (hh >= 9) { g.texte(g.couper(s.nom, 6.6, false, wb - 2)[0], cx + wb / 2, yy + hh / 2 - 0.9, 6.6, { coul: s.txt, align: "center" }); g.texte(eur(e.net), cx + wb / 2, yy + hh / 2 + 3, 8.6, { gras: true, coul: s.txt, align: "center" }); }
-        else if (hh >= 3.6) g.texte(eur(e.net), cx + wb / 2, yy + hh / 2 + 1, 7, { gras: true, coul: s.txt, align: "center" });
+        const hh = e.brut * k, s = SOURCES[e.cle]; yy -= hh; g.rect(cx, yy, wb, Math.max(0.4, hh - 0.5), s.fond, Math.min(1.4, hh / 3));
+        if (hh >= 9) { g.texte(g.couper(s.nom, 6.6, false, wb - 2)[0], cx + wb / 2, yy + hh / 2 - 0.9, 6.6, { coul: s.txt, align: "center" }); g.texte(eur(e.brut), cx + wb / 2, yy + hh / 2 + 3, 8.6, { gras: true, coul: s.txt, align: "center" }); }
+        else if (hh >= 3.6) g.texte(eur(e.brut), cx + wb / 2, yy + hh / 2 + 1, 7, { gras: true, coul: s.txt, align: "center" });
       });
-      g.texte(p.net > 0 ? eur(p.net) : "Aucun revenu", cx + wb / 2, yy - 2.2, nombreux ? 11.5 : 13, { gras: true, coul: C.prune, align: "center" });
+      g.texte(p.brut > 0 ? eur(p.brut) : "Aucun revenu", cx + wb / 2, yy - 2.2, nombreux ? 11.5 : 13, { gras: true, coul: C.prune, align: "center" });
       jalon(cx - 1.5, p.age, p.debut, i === 0 || dernier); cx += w0;
     });
     // Légende
     const vues = [...new Set(ph.flatMap(p => p.elements.map(e => e.cle)))]; let lx = x; const ly = y + h - 6;
     vues.forEach(c => { const s = SOURCES[c]; g.rect(lx, ly - 2.8, 3.4, 3.4, s.fond, 0.8); g.texte(s.nom, lx + 4.8, ly, 7.2, { coul: C.encre }); lx += 4.8 + g.largeur(s.nom, 7.2) + 6; });
-    g.texte("Nets mensuels estimés, avant impôt, en euros d'aujourd'hui · durées non à l'échelle", x, y + h, 7.2, { coul: C.gris });
+    g.texte("Montants bruts. Comptez environ 10 % de prélèvements sociaux en moins au taux normal, puis l'impôt sur le revenu. Durées non à l'échelle.", x, y + h, 7.2, { coul: C.gris });
   }
 
   /* Tableau-frise : une ligne par revenu, une colonne par période. mode : "brut" ou "net" */
@@ -79,7 +79,7 @@
     return yy + H;
   }
 
-  /* Simulations l'une sous l'autre, sur la même échelle de temps. Chaque bloc : revenu net mensuel de la période */
+  /* Simulations l'une sous l'autre, sur la même échelle de temps. Chaque bloc : revenu brut mensuel de la période */
   const FONDS = { Carence: ["#CFC8CB", "#3A383C"], "Chômage": ["#7D777A", "#FFFFFF"], "Chômage après 60 ans": ["#7D777A", "#FFFFFF"], "Mesure 2": ["#E2A5BC", "#4F1530"], "Mesure 3": ["#E2A5BC", "#4F1530"], Retraite: ["#4F1530", "#FFFFFF"] };
   const hauteurComparer = n => n * 13 + 15;
   function dessinerComparer(g, sims, o, R, naiss) {
@@ -88,11 +88,11 @@
       const yy = y + i * 13, bloc = (a, b, fond, coul, nom, montant) => { const xa = px(a), l = px(b) - xa - 0.6; if (l <= 0.3) return; g.rect(xa, yy, l, 11, fond, Math.min(1.4, l / 3)); const tN = 6.4; if (nom && g.largeur(nom, tN) < l - 1.5) { g.texte(nom, xa + l / 2, yy + 4.4, tN, { coul, align: "center" }); if (montant) g.texte(montant, xa + l / 2, yy + 9, 8.6, { gras: true, coul, align: "center" }); } else if (montant) { const k = [8, 7, 6, 5.4].find(k => g.largeur(montant, k, true) < l - 0.6); if (k) g.texte(montant, xa + l / 2, yy + 7, k, { gras: true, coul, align: "center" }); } };
       g.texte(ageT(s.r.ageDepart), x, yy + 5, 9.2, { gras: true, coul: s.propose ? C.fr : C.encre }); g.texte(dateC(s.r.depart), x, yy + 9.4, 7, { coul: C.gris });
       bloc(deb, R.plusJours(s.r.depart, 1), "#F6F4F5", C.gris, "En activité");
-      s.r.phases.forEach(p => { const f = FONDS[p.nom] || [C.fr, C.blanc]; bloc(p.debut, p.fin || fin, f[0], f[1], p.nom, eur(p.net)); });
+      s.r.phases.forEach(p => { const f = FONDS[p.nom] || [C.fr, C.blanc]; bloc(p.debut, p.fin || fin, f[0], f[1], p.nom, eur(p.brut)); });
     });
     const ya = y + sims.length * 13 + 1; g.ligne(x0, ya, x0 + W, ya, C.fr, 0.6);
     for (let a = 50; a < 71; a++) { const s = R.plusMois(naiss, a * 12); if (s < deb || s > fin) continue; g.rond(px(s), ya, 1.1, C.blanc, C.fr); if (px(s) < x0 + W - 3) g.texte(`${a} ans`, px(s), ya + 5.4, 7.4, { gras: true, coul: C.fr, align: "center" }); }
-    g.texte("Revenus nets par mois, avant impôt. L'indemnité de départ s'ajoute, en une fois.", x0, ya + 9.6, 7, { coul: C.gris });
+    g.texte("Montants bruts par mois. Comptez environ 10 % de prélèvements sociaux en moins au taux normal, puis l'impôt sur le revenu. L'indemnité s'ajoute, en une fois.", x0, ya + 9.6, 7, { coul: C.gris });
     return ya + 9.6;
   }
 
@@ -136,7 +136,7 @@
       const x = i => 8 + (w - 16) * (P.length > 1 ? i / (P.length - 1) : 0.5), y = q => 44 - 30 * (q - a) / (hi - a), S = op.sims.filter(s => P.some(p => p.depart === s.depart));
       P.forEach((p, i) => { const l = Math.max(0.6, (w - 16) / P.length - 0.4), s = S.find(z => z.depart === p.depart); g.rect(x(i) - l / 2, y(p[k]), l, 44 - y(p[k]), s ? (s.propose ? C.fr : C.prune) : "#DDBFCB", 0.4); if (!p.age.m) g.texte(`${p.age.a} ans`, x(i), 49, 7.4, { gras: true, coul: C.encre, align: "center" }); });
       const poses = []; [...S].sort((m, n) => (n.propose ? 1 : 0) - (m.propose ? 1 : 0)).forEach(s => { const i = P.findIndex(p => p.depart === s.depart), t = eur(P[i][k]), l = g.largeur(t, 9, true) / 2 + 1, cx = Math.max(l, Math.min(w - l, x(i))); let yy = Math.min(...P.filter((p, j) => Math.abs(x(j) - cx) < l + 1).map(p => y(p[k]))) - 1.8; while (poses.some(q => Math.abs(q[0] - cx) < q[1] + l && Math.abs(q[2] - yy) < 4)) yy -= 4; poses.push([cx, l, yy]); g.texte(t, cx, yy, 9, { gras: true, coul: s.propose ? C.fr : C.prune, align: "center" }); });
-      g.texte(`Âge au départ. ${k === "total" ? "Salaires, indemnité" : "Indemnité"}, chômage et pensions, nets, jusqu'à ${op.horizon} ans. L'échelle ne part pas de zéro.`, 1, 56, 7, { coul: C.gris });
+      g.texte(`Âge au départ. ${k === "total" ? "Salaires, indemnité" : "Indemnité"}, chômage et pensions, bruts, jusqu'à ${op.horizon} ans. L'échelle ne part pas de zéro.`, 1, 56, 7, { coul: C.gris });
     });
   }
   root.Frise = { svgComparer, pdfComparer, svgCourbe, hauteurComparer, svg, pdf, hauteurLignes, lignesDe, SOURCES, eur, dateC, ageT, duree };

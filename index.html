@@ -48,6 +48,12 @@
   <div class="note-suivi bandeau-exemple" id="bandeau-exemple" hidden><b>Exemple fictif</b> : personne et montants inventés. Déposer un document ou ouvrir un dossier efface l'exemple.</div>
 
   <section class="etape on" id="etape-1"><div class="pile">
+    <div class="carte">
+      <h2><span class="pastille"></span><span>Avant de commencer : le cadre, signé</span></h2>
+      <p class="aide">Une page : ce que l'UNAC fait et ne fait pas, ce que l'adhérent fournit, l'usage de ses données. À faire signer avant d'ouvrir ses documents.</p>
+      <div class="reglages"><label class="champ"><span>Durée de conservation du dossier</span><input id="conservation" placeholder="À fixer par l'UNAC" autocomplete="off"></label><label class="champ"><span>Contact pour les données personnelles</span><input id="contactDonnees" placeholder="Adresse e-mail UNAC" autocomplete="off"></label></div>
+      <button class="btn sec" type="button" id="cadre">Télécharger le cadre à signer</button>
+    </div>
     <div class="carte import-auto">
       <div>
         <h2><span class="pastille"></span><span>Documents de l'adhérent</span></h2>
@@ -85,11 +91,13 @@
   <section class="etape" id="etape-4"><div class="pile">
     <div class="carte">
       <h2><span class="pastille"></span><span>Avant de remettre le document</span></h2>
-      <label class="relu"><input type="checkbox" id="relu"><span><b>J'ai relu les données avec l'adhérent</b><small>Salaires, trimestres, carrière CRPN, emploi. Sans cette relecture, le compte rendu le signale. L'adhérent et le délégué signent la dernière page.</small></span></label>
+      <label class="relu"><input type="checkbox" id="relu"><span><b>J'ai relu les données avec l'adhérent</b><small>Salaires, trimestres, carrière CRPN, emploi. À cocher seulement si c'est fait.</small></span></label>
+      <label class="relu"><input type="checkbox" id="cadre-signe"><span><b>L'adhérent a signé le cadre de l'entretien</b><small>Sans ces deux cases, le compte rendu porte la mention « PROJET » et ne comporte pas de signatures.</small></span></label>
+      <p class="aide" style="margin:14px 0 0">À l'oral aussi : comparer, expliquer, sans dire « pars à telle date » ni « tu auras tant ».</p>
     </div>
     <div class="carte">
       <h2><span class="pastille"></span><span>Notes de l'entretien</span></h2>
-      <p class="aide">Elles sont ajoutées à la fin du compte rendu.</p>
+      <p class="aide">Elles figurent dans le compte rendu : des faits et des questions, jamais un conseil de date ni une information de santé.</p>
       <textarea class="notes" id="notes" placeholder="Questions posées, choix à faire, pièces à demander…"></textarea>
       <div class="actions" style="margin-top:14px"><span class="msg-import" id="msg-pdf" style="margin:0" aria-live="polite"></span><div class="d"><button class="btn sec" type="button" id="voir-pdf">Actualiser l'aperçu</button><button class="btn prim" type="button" id="pdf">Télécharger le PDF</button></div></div>
     </div>
