@@ -42,3 +42,5 @@ Montants en euros d'aujourd'hui. Barèmes à revoir dans `BAREMES` : janvier (in
 ## Tests
 
 `npm test` : deux notifications CRPN réelles anonymisées, l'exemple de la fiche Air France, le cas pratique du stage retraite, la lecture des documents.
+
+**À chaque mise à jour**, augmenter le même numéro dans `index.html` (`?v=…`) et dans `sw.js` (`CACHE`), pour que chacun reçoive aussitôt la nouvelle version.
